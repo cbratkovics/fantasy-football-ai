@@ -1,0 +1,59 @@
+{
+  "run_id": "run-20261202T073115Z",
+  "at_utc": "2026-12-02T07:31:15+00:00",
+  "dry_run": false,
+  "steps": [
+    {
+      "step": "season_week",
+      "season": 2026,
+      "week": 13
+    },
+    {
+      "step": "stats",
+      "loaded_rows": 44360,
+      "rows_before_target_week": 44360,
+      "dropped_partial_rows": 0
+    },
+    {
+      "step": "contracts",
+      "ok": false,
+      "failures": [
+        "assert_recorded_actuals_match_stats: 2 failing row(s)"
+      ],
+      "summary": {
+        "dbt": {
+          "elapsed_s": 10.614291906356812,
+          "invocation_id": "c753066f-eeca-44d6-8f0d-e8e9f09ce3e7",
+          "status_counts": {
+            "success": 14,
+            "pass": 65,
+            "fail": 1
+          },
+          "n_checks": 66,
+          "target": "prod",
+          "vars": {
+            "stats_path": "data/cache/player_stats_2019-2026_2026-12-02.parquet",
+            "target_season": 2026,
+            "target_week": 13,
+            "expected_season": 2026,
+            "expected_week": 12,
+            "prior_row_count": 43982
+          },
+          "returncode": 1
+        },
+        "rows": 44360,
+        "players": 1456,
+        "latest": [
+          2026,
+          12
+        ]
+      }
+    }
+  ],
+  "season": 2026,
+  "week": 13,
+  "action": "HOLD",
+  "reasons": [
+    "data contract failed: assert_recorded_actuals_match_stats: 2 failing row(s)"
+  ]
+}
