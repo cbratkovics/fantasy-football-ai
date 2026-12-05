@@ -1,3 +1,4 @@
+import { WeeklyStatus } from '@/components/WeeklyStatus'
 import type { Metadata } from 'next'
 import { PageShell } from '@/components/ui/PageShell'
 import { StartSitEngine } from '@/components/start-sit/StartSitEngine'
@@ -15,6 +16,7 @@ export default function StartSitPage() {
       title="Who should I start?"
       lede="Compare your options for one slot, then check what matters before choosing."
     >
+      <WeeklyStatus />
       <StartSitEngine />
     </PageShell>
   )

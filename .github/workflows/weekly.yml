@@ -120,6 +120,7 @@ jobs:
           echo "exit=$code" >> "$GITHUB_OUTPUT"
           exit $code
       - name: Commit artifacts
+        id: commit
         if: ${{ inputs.dry_run != true && steps.outcome.outputs.action != 'DRY_RUN' }}
         run: |
           git config user.name "weekly-job"
@@ -135,6 +136,9 @@ jobs:
               frontend-next/public/decision-lab.build-* frontend-next/public/decision-lab.previous-*
             python scripts/export_decision_lab.py --verify --out artifacts/decision_lab --public-copy frontend-next/public/decision-lab
           fi
+          # Read the final bundle after any rollback. A HOLD updates status only, never projections.
+          python scripts/publication_status.py
+          git add -- frontend-next/src/data/publication-status.json
           # Leftover .build-* / .previous-* siblings (an interrupted swap) are never staged.
           git add -- artifacts docs/MODEL_CARD.md frontend-next/public/decision-lab \
             ':(exclude)artifacts/decision_lab.*' ':(exclude)frontend-next/public/decision-lab.*'
@@ -142,6 +146,7 @@ jobs:
           git commit -m "weekly: ${{ steps.outcome.outputs.season }} wk${{ steps.outcome.outputs.week }} ${{ steps.outcome.outputs.action }}"
           git push
       - name: Mirror artifacts to the Hugging Face Space
+        id: mirror
         # The Space is a mirror of main's working tree (artifacts included); refreshed only
         # when something was published. HF_TOKEN is a repository secret with write scope.
         if: ${{ inputs.dry_run != true && (steps.outcome.outputs.action == 'PUBLISH' || steps.outcome.outputs.action == 'PROMOTE') }}
@@ -194,3 +199,23 @@ jobs:
       - name: Fail the job on HOLD so it is visible
         if: ${{ steps.outcome.outputs.action == 'HOLD' }}
         run: exit 1
+
+      - name: Report weekly delivery stages
+        if: always()
+        env:
+          DECISION: ${{ steps.outcome.outputs.action }}
+          RUN: ${{ steps.outcome.outputs.run_id }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          BUILD: ${{ steps.dbt.outcome }}
+          BUNDLE: ${{ steps.lab.outcome }}
+          COMMIT: ${{ steps.commit.outcome }}
+          MIRROR: ${{ steps.mirror.outcome }}
+        run: |
+          {
+            echo "## Weekly delivery"
+            echo "Decision: ${DECISION:-unavailable} · Run: ${RUN:-unavailable} · Dry run: ${DRY_RUN:-false}"
+            echo
+            echo "Warehouse: $BUILD · Decision Lab: $BUNDLE · Repository: $COMMIT · API mirror: $MIRROR"
+            echo
+            echo "A HOLD retains prior projections. A failed commit or mirror requires separate verification."
+          } >> "$GITHUB_STEP_SUMMARY"
