@@ -83,8 +83,8 @@ class MartStore:
         cols = [d[0] for d in cur.description]
         return [dict(zip(cols, row, strict=True)) for row in cur.fetchall()]
 
-    def min_floors(self) -> list[float]:
-        table = mart_table("fct_decision_policy", DECISIONS_MART_VERSION)
+    def min_floors(self, *, version: int = DECISIONS_MART_VERSION) -> list[float]:
+        table = mart_table("fct_decision_policy", version)
         return [
             float(r["min_floor"])
             for r in self._rows(f"select distinct min_floor from {table} order by 1")
@@ -148,6 +148,7 @@ class MartStore:
         self,
         *,
         min_floor: float,
+        version: int = DECISIONS_MART_VERSION,
         season: int | None = None,
         position: str | None = None,
         candidate: str | None = None,
@@ -163,12 +164,22 @@ class MartStore:
             where.append("candidate = ?")
             params.append(candidate)
         clause = " and ".join(where)
-        table = mart_table("fct_decision_policy", DECISIONS_MART_VERSION)
+        table = mart_table("fct_decision_policy", version)
         rows = self._rows(
             f"select * from {table} where {clause} order by period_key, position, candidate",
             params,
         )
         # Count-weighted roll-ups of the same rows, in SQL, so no number is invented client-side.
+        # Both added measures use the realized recommendation population. Never average
+        # weekly percentages or substitute zero when no outcome exists.
+        extra = ""
+        if version == 2:
+            extra = """
+                sum(recommendation_within_3_rate * recommendations_with_outcome)
+                    / nullif(sum(recommendations_with_outcome), 0) as recommendation_within_3_rate,
+                sum(recommendation_interval_coverage * recommendations_with_outcome)
+                    / nullif(sum(recommendations_with_outcome), 0) as recommendation_interval_coverage,
+            """
         summary_sql = f"""
             select
                 {{group}} as cohort,
@@ -183,6 +194,7 @@ class MartStore:
                     / nullif(sum(recommendations_with_outcome), 0) as hit_rate,
                 sum(downside_rate * recommendations_with_outcome)
                     / nullif(sum(recommendations_with_outcome), 0) as downside_rate,
+                {extra}
                 sum(recommendations_with_outcome) as recommendations_with_outcome
             from {table} where {clause}
             group by 1 order by 1

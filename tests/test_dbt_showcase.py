@@ -22,6 +22,13 @@ def test_showcase_is_current_and_inventory_is_version_aware() -> None:
     assert policy[1]["alias"] == "fct_decision_policy"
     assert policy[2]["alias"] == "fct_decision_policy_v2"
     assert policy[1]["uniqueId"] != policy[2]["uniqueId"]
+    old, new = ({c["name"] for c in policy[v]["columns"]} for v in (1, 2))
+    assert old < new and new - old == {
+        "recommendation_within_3_rate",
+        "recommendation_interval_coverage",
+    }
+    assert "/marts/decisions" in policy[1]["consumer"]
+    assert "export_policy_panel.py" in policy[2]["consumer"]
 
 
 def test_showcase_allowlist_does_not_publish_private_or_runtime_fields() -> None:

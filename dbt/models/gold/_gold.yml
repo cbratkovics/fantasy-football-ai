@@ -226,6 +226,7 @@ models:
       fct_decision_policy (alias) so its exported parquet is unchanged; v2 (latest) adds the
       interval outcomes of recommended players (recommendation_within_3_rate,
       recommendation_interval_coverage) and exports as fct_decision_policy_v2.parquet.
+      The historical floor-filter panel consumes v2 summaries after a full comparison with v1.
       Deprecation policy: a version is served by the API for at least one full season after its
       successor ships; the API pins the version it reads (ffai.serve.marts.DECISIONS_MART_VERSION);
       when it moves to v2, v1 gets a deprecation_date one season out, keeps building and exporting

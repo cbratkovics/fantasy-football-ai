@@ -9,7 +9,6 @@ import { formatLocalDate, readPreference, writePreference } from '@/lib/presenta
 import { EVALUATION_METRICS, METRIC_LABELS, METRIC_EXPLANATIONS, cohortMetrics, compareEvaluationMetric, displayMetric, metricValue, selectEvaluation, supportedEvaluations, type EvaluationMetric } from '@/lib/presentation/evaluation'
 import { ErrorState, LoadingState } from '@/components/ui/States'
 import { RollingOriginChart } from './RollingOriginChart'
-import { DecisionsPanel } from './DecisionsPanel'
 
 const PREF_KEY = 'ffai.display.evaluation/1'
 const FOCUS = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#176e5a]'
@@ -105,10 +104,6 @@ export function PerformanceDashboard() {
         <p>Model trained {formatLocalDate(a.model.trained_at_utc)}. The evaluation input contains {fmtInt(a.input.n_rows)} player-week rows; headline samples use the exact selected metric block.</p>
         <h3 className="text-base font-semibold">Metric definitions from the artifact</h3><dl className="space-y-3 text-sm">{Object.entries(a.metric_definitions).map(([name, definition]) => <div key={name}><dt className="font-mono">{name}</dt><dd>{definition}</dd></div>)}</dl>
         <p className="text-sm">Implemented PPR: 1/reception, passing yards /25, four-point passing TD, −2/interception, rushing/receiving yards /10, six-point rushing/receiving/special-teams TD, two-point conversion +2 and lost fumble −2. No yardage bonuses; custom league compatibility is unverified.</p>
-      </Disclosure>
-      <Disclosure title="Optional historical floor-filter experiment">
-        <p className="text-sm">A separate educational filter over historical outcomes, not a current lineup recommendation. Its own controls do not change the evaluation above.</p>
-        <DecisionsPanel seasons={Array.from(new Set(evaluations.map((e) => e.season))).sort()} />
       </Disclosure>
     </>}
   </div>

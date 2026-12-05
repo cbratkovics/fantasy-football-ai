@@ -1,5 +1,7 @@
 # ADR-0025 — `fct_decision_policy` is versioned; v1 keeps its relation name, the API pins a version (2026-09-15)
 
+**Update.** [ADR-0035](0035-policy-panel-migration.md) migrates the dashboard consumer and retains the API pin.
+
 **Context.** Every gold mart already has an enforced contract, so a breaking change fails the
 build instead of the API. Versions are the next step: an additive change ships without touching
 what the API serves. `fct_decision_policy` is the public decisions mart (`/marts/decisions`, the

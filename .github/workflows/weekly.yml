@@ -100,6 +100,8 @@ jobs:
           if [ "${{ inputs.full_refresh }}" = "true" ]; then FLAGS="--full-refresh"; fi
           dbt build --project-dir dbt --profiles-dir dbt --target prod --vars "$VARS" $FLAGS
           dbt run-operation export_gold --project-dir dbt --profiles-dir dbt --target prod
+          # Validate both exported versions before committing any part of this release.
+          python scripts/export_policy_panel.py
       - name: Export the Decision Lab bundle (after gold export, before the commit)
         # Rebuilds the offline Decision Lab bundle from the marts just exported plus the
         # prediction files and evaluation artifacts (ADR-0032). The exporter stages and verifies
@@ -139,6 +141,9 @@ jobs:
           # Read the final bundle after any rollback. A HOLD updates status only, never projections.
           python scripts/publication_status.py
           git add -- frontend-next/src/data/publication-status.json
+          if [ "${{ steps.dbt.outcome }}" = "success" ]; then
+            git add -- frontend-next/src/data/policy-panel.json
+          fi
           # Leftover .build-* / .previous-* siblings (an interrupted swap) are never staged.
           git add -- artifacts docs/MODEL_CARD.md frontend-next/public/decision-lab \
             ':(exclude)artifacts/decision_lab.*' ':(exclude)frontend-next/public/decision-lab.*'
@@ -177,7 +182,7 @@ jobs:
           gh issue create \
             --title "weekly: warehouse build failed for ${{ steps.outcome.outputs.season }} wk${{ steps.outcome.outputs.week }} (${{ steps.outcome.outputs.run_id }})" \
             --label "weekly-hold" \
-            --body "dbt build --target prod (or export_gold) failed after scoring; nothing was committed. See the run log: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+            --body "The warehouse build, gold export or policy compatibility check failed after scoring. Nothing was committed. See the run log: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
       - name: Open an issue if the Decision Lab export failed
         if: ${{ steps.lab.outcome == 'failure' }}
         env:

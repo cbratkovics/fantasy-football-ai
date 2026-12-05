@@ -25,10 +25,11 @@ exposures:
     maturity: high
     url: https://www.winmyleague.ai
     description: >
-      The site reads only the API. Its Decisions panel (floor-policy sweep) and the player
-      history chart are driven by the gold marts through /marts/decisions and
-      /marts/player_week/{player_id}; the published evaluation numbers come from the artifacts.
+      The floor-filter panel reads v2 summaries from scripts/export_policy_panel.py.
+      Its legacy mode reads /marts/decisions (v1). Player history uses /marts/player_week/{player_id}
+      and the historical evaluation reads the published evaluation artifacts.
     depends_on:
+      - ref('fct_decision_policy', v=2)
       - ref('fct_decision_policy', v=1)
       - ref('fct_player_week')
       - ref('fct_weekly_eval')

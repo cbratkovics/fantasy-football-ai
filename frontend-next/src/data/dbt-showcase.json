@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "sourceFingerprint": "a8188cb6d429c9e6a716593a5608664f03eb994e88643078a2376d29fe28ac58",
+  "sourceFingerprint": "6409c5dd18971dc63f34025102eee55f4acd50c10ed3269cbc31c49cf0bde600",
   "inventory": {
     "executableModelNodes": 26,
     "logicalModelNames": 25,
@@ -1265,7 +1265,7 @@
       "resourceType": "model",
       "layer": "gold",
       "materialization": "table",
-      "description": "Policy metrics per (season, week, position, model_version, candidate, min_floor) swept over var min_floor_grid: recommendation and review counts and rates, recommendation MAE, mean regret, hit rate, downside rate. Served by the API as /marts/decisions?min_floor=. Versioned (ADR-0025): v1 is the shape the API serves today and keeps the relation name fct_decision_policy (alias) so its exported parquet is unchanged; v2 (latest) adds the interval outcomes of recommended players (recommendation_within_3_rate, recommendation_interval_coverage) and exports as fct_decision_policy_v2.parquet. Deprecation policy: a version is served by the API for at least one full season after its successor ships; the API pins the version it reads (ffai.serve.marts.DECISIONS_MART_VERSION); when it moves to v2, v1 gets a deprecation_date one season out, keeps building and exporting until then, and is deleted after. ref('fct_decision_policy') without a version resolves to the latest version and is a build-time warning once v1 is deprecated.",
+      "description": "Policy metrics per (season, week, position, model_version, candidate, min_floor) swept over var min_floor_grid: recommendation and review counts and rates, recommendation MAE, mean regret, hit rate, downside rate. Served by the API as /marts/decisions?min_floor=. Versioned (ADR-0025): v1 is the shape the API serves today and keeps the relation name fct_decision_policy (alias) so its exported parquet is unchanged; v2 (latest) adds the interval outcomes of recommended players (recommendation_within_3_rate, recommendation_interval_coverage) and exports as fct_decision_policy_v2.parquet. The historical floor-filter panel consumes v2 summaries after a full comparison with v1. Deprecation policy: a version is served by the API for at least one full season after its successor ships; the API pins the version it reads (ffai.serve.marts.DECISIONS_MART_VERSION); when it moves to v2, v1 gets a deprecation_date one season out, keeps building and exporting until then, and is deleted after. ref('fct_decision_policy') without a version resolves to the latest version and is a build-time warning once v1 is deprecated.",
       "grain": "season × week × position × model_version × candidate × min_floor",
       "columns": [
         {
@@ -1357,16 +1357,6 @@
           "name": "downside_rate",
           "data_type": "double",
           "description": "share of recommended players who scored below their floor"
-        },
-        {
-          "name": "recommendation_within_3_rate",
-          "data_type": "double",
-          "description": "v2: share of recommended players with an outcome whose |actual - prediction| <= 3; at min_floor = 0 this reconciles to the artifacts' within_3_rate (tests/gold/assert_decision_within_3_reconciles_to_eval_artifacts.sql)"
-        },
-        {
-          "name": "recommendation_interval_coverage",
-          "data_type": "double",
-          "description": "v2: share of recommended players with an outcome whose actual fell inside floor..ceiling"
         }
       ],
       "upstream": [
@@ -1400,7 +1390,7 @@
       "resourceType": "model",
       "layer": "gold",
       "materialization": "table",
-      "description": "Policy metrics per (season, week, position, model_version, candidate, min_floor) swept over var min_floor_grid: recommendation and review counts and rates, recommendation MAE, mean regret, hit rate, downside rate. Served by the API as /marts/decisions?min_floor=. Versioned (ADR-0025): v1 is the shape the API serves today and keeps the relation name fct_decision_policy (alias) so its exported parquet is unchanged; v2 (latest) adds the interval outcomes of recommended players (recommendation_within_3_rate, recommendation_interval_coverage) and exports as fct_decision_policy_v2.parquet. Deprecation policy: a version is served by the API for at least one full season after its successor ships; the API pins the version it reads (ffai.serve.marts.DECISIONS_MART_VERSION); when it moves to v2, v1 gets a deprecation_date one season out, keeps building and exporting until then, and is deleted after. ref('fct_decision_policy') without a version resolves to the latest version and is a build-time warning once v1 is deprecated.",
+      "description": "Policy metrics per (season, week, position, model_version, candidate, min_floor) swept over var min_floor_grid: recommendation and review counts and rates, recommendation MAE, mean regret, hit rate, downside rate. Served by the API as /marts/decisions?min_floor=. Versioned (ADR-0025): v1 is the shape the API serves today and keeps the relation name fct_decision_policy (alias) so its exported parquet is unchanged; v2 (latest) adds the interval outcomes of recommended players (recommendation_within_3_rate, recommendation_interval_coverage) and exports as fct_decision_policy_v2.parquet. The historical floor-filter panel consumes v2 summaries after a full comparison with v1. Deprecation policy: a version is served by the API for at least one full season after its successor ships; the API pins the version it reads (ffai.serve.marts.DECISIONS_MART_VERSION); when it moves to v2, v1 gets a deprecation_date one season out, keeps building and exporting until then, and is deleted after. ref('fct_decision_policy') without a version resolves to the latest version and is a build-time warning once v1 is deprecated.",
       "grain": "season × week × position × model_version × candidate × min_floor",
       "columns": [
         {
@@ -1525,7 +1515,7 @@
       "yamlPath": "dbt/models/gold/_gold.yml",
       "sqlExcerpt": "-- Grain: one row per (season, week, position, model_version, candidate, min_floor): the\n-- policy-metrics mart of analytics/sql/risk_strategy.sql swept over var min_floor_grid, so the\n-- API can answer \"what if the floor threshold were X\" without a rebuild. Only weeks with\n-- realised outcomes contribute to the outcome columns; counts cover every scored decision.\n--\n-- v2 (ADR-0025): v1 plus two additive interval-outcome columns for recommended players:\n-- recommendation_within_3_rate and recommendation_interval_coverage (actual inside floor..ceiling).\n-- v1 (fct_decision_policy_v1.sql, relation alias fct_decision_policy) is what the API serves.\n{% set grid = var('min_floor_grid') %}\n\nwith grid as (\n    select unnest([{{ grid | join(', ') }}]) as min_floor\n),\n\ndecisions as (\n    select\n        d.season,\n        d.week,\n        d.position,\n        d.model_version,\n        d.candidate,\n        g.min_floor,\n        d.prediction,\n        d.prediction_floor,",
       "exported": true,
-      "consumer": "/marts/decisions (explicitly pinned to v1)"
+      "consumer": "Historical floor-filter panel via scripts/export_policy_panel.py"
     },
     {
       "uniqueId": "model.ffai_dbt.fct_player_decisions",
