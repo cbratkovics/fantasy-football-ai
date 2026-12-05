@@ -37,7 +37,7 @@ vars:
   # Freshness contract: the newest complete (season, week) the stats must reach. Null = not checked.
   expected_season: null
   expected_week: null
-  # Row-count contract versus the previous run's snapshot (manifest.last_run.stats_rows).
+  # Row-count contract versus the previous run's snapshot (latest HOLD log or published manifest).
   prior_row_count: null
   # slv_player_stats is incremental (ADR-0023): an incremental run reprocesses this many of the
   # newest distinct (season, week) periods already in the table, so nflverse stat corrections to

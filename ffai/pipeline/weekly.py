@@ -16,7 +16,7 @@ Steps (each appends to the run log):
    MAE / baseline MAE / within-±3 to ``artifacts/eval/rolling_<season>.json``.
 6. PROMOTE rule (``registry.should_promote``): challenger beats champion on rolling MAE in each
    of the last four scored weeks and on the frozen test set → swap manifest slots and rescore.
-7. Update ``manifest.json`` and regenerate ``docs/MODEL_CARD.md``.
+7. On publication update ``manifest.json`` and regenerate ``docs/MODEL_CARD.md``.
 8. The workflow (not this module) commits the artifacts and opens an issue on HOLD, using the run
    log written to ``artifacts/runs/<run_id>.json``.
 
@@ -37,7 +37,7 @@ from ffai.data import contracts, nflverse
 from ffai.eval import drift, evaluator, model_card
 from ffai.features import asof
 from ffai.models import registry
-from ffai.pipeline import score
+from ffai.pipeline import restatements, score
 
 ACTION_PUBLISH, ACTION_HOLD, ACTION_PROMOTE = "PUBLISH", "HOLD", "PROMOTE"
 # Drift is measured on the last N completed weeks of played rows, against the training deciles
@@ -87,6 +87,18 @@ def _describe_failure(check: dict[str, Any]) -> str:
     if failures:
         return f"{check['name']}: {failures} failing row(s)"
     return check["name"]
+
+
+def _prior_rows(artifacts: Path, manifest: dict[str, Any]) -> int | None:
+    """A HOLD advances the ingestion checkpoint but never the publication manifest."""
+    published = manifest.get("last_run") or {}
+    latest = max((artifacts / "runs").glob("run-*.json"), default=None)
+    if latest and latest.stem > published.get("run_id", ""):
+        log = json.loads(latest.read_text(encoding="utf-8"))
+        if log.get("action") == ACTION_HOLD and not log.get("dry_run"):
+            stats_step = next(s for s in log["steps"] if s["step"] == "stats")
+            return int(stats_step["rows_before_target_week"])
+    return published.get("stats_rows")
 
 
 def rolling_path(season: int, artifacts: Path) -> Path:
@@ -181,17 +193,27 @@ def run_weekly(
         expected_through = (season, week - 1)
     else:
         expected_through = (season - 1, regular_season_weeks(season - 1))
-    prior_rows = (manifest.get("last_run") or {}).get("stats_rows")
+    prior_rows = _prior_rows(artifacts, manifest)
     # The contracts are dbt tests on the silver layer (ADR-0015); the wrapper passes the exact
     # cache file just loaded, the target week to drop, the expected freshness, and the prior
     # row count as dbt vars and maps the run results back into this report.
-    report = contracts.run_silver_contracts(
+    contract_args = dict(
         stats_path=nflverse.cache_path_for("player_stats", range(MIN_SEASON, season + 1)),
         target_season=season,
         target_week=week,
         expected_through=expected_through,
         prior_row_count=prior_rows,
     )
+    report = contracts.run_silver_contracts(**contract_args)
+    revisions = {}
+    if not report["ok"]:
+        report, revisions = restatements.reconcile(
+            report,
+            stats=stats,
+            artifacts=artifacts,
+            champion=(champ_version, champ_cand),
+            contract_args=contract_args,
+        )
     report["summary"].update(
         {
             "rows": int(len(stats)),
@@ -283,27 +305,42 @@ def run_weekly(
         )
 
         if drift_status != "hold":
-            # 5. last week's actuals + rolling evaluation (champion and challenger shadow)
-            if week > 1:
-                last_path = score.predictions_path(season, week - 1, artifacts)
+            # Re-evaluate revised outcomes and subsequent baselines. Catch up published
+            # weeks that missed attachment during a HOLD. Never invent a missed forecast.
+            pending = dict(revisions)
+            for completed in range(1, week):
+                path = score.predictions_path(season, completed, artifacts)
+                if not path.exists():
+                    continue
+                payload = revisions.get(completed) or json.loads(path.read_text(encoding="utf-8"))
+                unattached = not payload.get("actuals_attached_at_utc") and not any(
+                    p.get("actual") is not None for p in payload["predictions"]
+                )
+                if not unattached and completed < min(revisions, default=week):
+                    continue
+                if payload["model_version"] != champ_version or payload["candidate"] != champ_cand:
+                    step(
+                        "rolling_eval",
+                        week=completed,
+                        note="Historical model differs. Review manually.",
+                    )
+                    continue
+                if unattached:
+                    payload, n_attached = score.attach_actuals(payload, stats)
+                    pending[completed] = payload
+                else:
+                    n_attached = sum(p.get("actual") is not None for p in payload["predictions"])
                 history = stats[
                     (stats["season"] < season)
-                    | ((stats["season"] == season) & (stats["week"] < week - 1))
+                    | ((stats["season"] == season) & (stats["week"] < completed))
                 ][["player_id", "season", "week", "position", "fantasy_points_ppr"]].rename(
                     columns={"fantasy_points_ppr": "actual"}
                 )
-                if last_path.exists():
-                    last_payload = json.loads(last_path.read_text(encoding="utf-8"))
-                    last_payload, n_attached = score.attach_actuals(last_payload, stats)
-                    if not dry_run:
-                        score.write_predictions(last_payload, artifacts)
-                    champ_m = _week_metrics(last_payload, history)
-                else:
-                    last_payload, n_attached, champ_m = None, 0, None
+                champ_m = _week_metrics(payload, history)
                 shadow = score.score_week(
                     stats,
                     season,
-                    week - 1,
+                    completed,
                     model_version=chall_version,
                     candidate=chall_cand,
                     artifacts=artifacts,
@@ -311,10 +348,10 @@ def run_weekly(
                 shadow, _ = score.attach_actuals(shadow, stats)
                 chall_m = _week_metrics(shadow, history)
                 if champ_m and chall_m:
-                    rolling["weeks"] = [w for w in rolling["weeks"] if w["week"] != week - 1]
+                    rolling["weeks"] = [w for w in rolling["weeks"] if w["week"] != completed]
                     rolling["weeks"].append(
                         {
-                            "week": week - 1,
+                            "week": completed,
                             "n": champ_m["n"],
                             "champion": champ_m,
                             "challenger": chall_m,
@@ -322,25 +359,16 @@ def run_weekly(
                         }
                     )
                     rolling["weeks"].sort(key=lambda w: w["week"])
-                    if not dry_run:
-                        rolling_path(season, artifacts).write_text(
-                            json.dumps(rolling, indent=2) + "\n", encoding="utf-8"
-                        )
                 step(
                     "rolling_eval",
-                    week=week - 1,
+                    week=completed,
                     actuals_attached=n_attached,
                     champion=champ_m,
                     challenger=chall_m,
+                    revised=completed in revisions,
                 )
-            else:
+            if week == 1:
                 step("rolling_eval", week=None, note="week 1: no prior week to score")
-            if not dry_run:
-                # The season's rolling file exists from week 1 (possibly with no weeks yet) so its
-                # absence is never mistaken for a missing artifact.
-                rolling_path(season, artifacts).write_text(
-                    json.dumps(rolling, indent=2) + "\n", encoding="utf-8"
-                )
 
             # 6. promotion rule
             recent_c = [w["champion"]["mae"] for w in rolling["weeks"]]
@@ -384,30 +412,37 @@ def run_weekly(
             artifacts=artifacts,
         )
         if not dry_run:
+            for payload in pending.values():
+                score.write_predictions(payload, artifacts)
+            rolling_path(season, artifacts).parent.mkdir(parents=True, exist_ok=True)
+            rolling_path(season, artifacts).write_text(
+                json.dumps(rolling, indent=2) + "\n", encoding="utf-8"
+            )
             path = score.write_predictions(predictions_payload, artifacts)
             manifest["predictions"] = {"latest": str(path.relative_to(artifacts))}
         step("score", week=week, n=predictions_payload["n"], model_version=champ_version)
 
     log["action"], log["reasons"] = action, reasons
-    manifest["last_run"] = {
-        "run_id": run_id,
-        "at_utc": log["at_utc"],
-        "season": season,
-        "week": week,
-        "action": action,
-        "reasons": reasons,
-        "stats_rows": int(len(stats)),
-    }
-    manifest["data_through"] = {
-        "season": int(stats["season"].max()),
-        "week": int(stats[stats["season"] == stats["season"].max()]["week"].max()),
-    }
-    if not dry_run:
+    if not dry_run and action != ACTION_HOLD:
+        manifest["last_run"] = {
+            "run_id": run_id,
+            "at_utc": log["at_utc"],
+            "season": season,
+            "week": week,
+            "action": action,
+            "reasons": reasons,
+            "stats_rows": int(len(stats)),
+        }
+        manifest["data_through"] = {
+            "season": int(stats["season"].max()),
+            "week": int(stats[stats["season"] == stats["season"].max()]["week"].max()),
+        }
         registry.write_manifest(manifest, artifacts / "manifest.json")
         if write_model_card and registry.evaluations(manifest):
             model_card.write_model_card(
                 manifest, artifacts=artifacts, out_path=REPO_ROOT / "docs" / "MODEL_CARD.md"
             )
+    if not dry_run:
         runs = artifacts / "runs"
         runs.mkdir(parents=True, exist_ok=True)
         (runs / f"{run_id}.json").write_text(json.dumps(log, indent=2) + "\n", encoding="utf-8")

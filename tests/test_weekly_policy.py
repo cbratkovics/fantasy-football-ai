@@ -145,3 +145,95 @@ def test_describe_failure_names_the_missing_week() -> None:
     assert weekly._describe_failure({"name": "grain_unique_player_season_week", "ok": False}) == (
         "grain_unique_player_season_week"
     )
+
+
+@pytest.mark.parametrize("mode", ["publish", "dry_run", "drift_hold"])
+def test_recovery_after_missed_weeks(monkeypatch, stats, tmp_path, mode):
+    """Revisions and missed actuals only reach disk on publication. No retroactive forecasts."""
+    import json
+    import shutil
+
+    from ffai.config import ARTIFACTS_DIR
+    from ffai.models import registry
+    from ffai.pipeline import score
+
+    _relax_for_fixture(monkeypatch, stats)
+    shutil.copy(ARTIFACTS_DIR / "manifest.json", tmp_path)
+    (tmp_path / "models").symlink_to(ARTIFACTS_DIR / "models", target_is_directory=True)
+    manifest = registry.read_manifest(tmp_path / "manifest.json")
+    version, candidate = registry.slot(manifest, "champion")
+    season = int(stats.season.max())
+    for week in (14, 15):
+        payload = score.score_week(
+            stats, season, week, model_version=version, candidate=candidate, artifacts=tmp_path
+        )
+        if week == 14:
+            corrected, _ = score.attach_actuals(payload, stats)
+            original = json.loads(json.dumps(corrected))
+            next(p for p in original["predictions"] if p["actual"] is not None)["actual"] += 1
+            score.write_predictions(original, tmp_path)
+        else:
+            score.write_predictions(payload, tmp_path)
+
+    def failed(**kwargs):
+        return {"ok": False, "checks": [], "summary": {"dbt": {}}}
+
+    def staged(*args, **kwargs):
+        return {"ok": True, "checks": [], "summary": {"dbt": {}}}, {14: corrected}
+
+    monkeypatch.setattr(weekly.contracts, "run_silver_contracts", failed)
+    monkeypatch.setattr(weekly.restatements, "reconcile", staged)
+    if mode == "drift_hold":
+        monkeypatch.setattr(weekly.drift, "HOLD_PSI", -1)
+        monkeypatch.setattr(weekly.drift, "SEVERE_PSI", -1)
+    log = weekly.run_weekly(
+        season=season,
+        week=18,
+        artifacts=tmp_path,
+        dry_run=mode == "dry_run",
+        write_model_card=False,
+    )
+    assert (log["action"] == "HOLD") == (mode == "drift_hold")
+
+    def saved(w):
+        return json.loads(score.predictions_path(season, w, tmp_path).read_text())
+
+    assert saved(14) == (corrected if mode == "publish" else original)
+    assert ("actuals_attached_at_utc" in saved(15)) == (mode == "publish")
+    assert not any(score.predictions_path(season, w, tmp_path).exists() for w in (16, 17))
+    assert score.predictions_path(season, 18, tmp_path).exists() == (mode == "publish")
+    weeks = weekly.read_rolling(season, tmp_path)["weeks"]
+    assert [w["week"] for w in weeks] == ([14, 15] if mode == "publish" else [])
+
+
+def test_hold_preserves_publication_but_advances_ingestion_checkpoint(monkeypatch, stats, tmp_path):
+    import json
+    import shutil
+
+    from ffai.config import ARTIFACTS_DIR
+
+    _relax_for_fixture(monkeypatch, stats)
+    manifest = tmp_path / "manifest.json"
+    shutil.copy(ARTIFACTS_DIR / "manifest.json", manifest)
+    original = manifest.read_bytes()
+    (tmp_path / "models").symlink_to(ARTIFACTS_DIR / "models", target_is_directory=True)
+    monkeypatch.setattr(
+        weekly.contracts,
+        "run_silver_contracts",
+        lambda **kw: {
+            "ok": False,
+            "checks": [{"name": "freshness", "ok": False}],
+            "summary": {"dbt": {}},
+        },
+    )
+    log = weekly.run_weekly(artifacts=tmp_path, season=int(stats.season.max()), week=18)
+    assert log["action"] == "HOLD" and manifest.read_bytes() == original
+    recorded = json.loads((tmp_path / "runs" / f"{log['run_id']}.json").read_text())
+    expected = next(s["rows_before_target_week"] for s in recorded["steps"] if s["step"] == "stats")
+    assert weekly._prior_rows(tmp_path, {}) == expected
+    assert (
+        weekly._prior_rows(
+            tmp_path, {"last_run": {"run_id": "run-99990101T000000Z", "stats_rows": 123}}
+        )
+        == 123
+    )

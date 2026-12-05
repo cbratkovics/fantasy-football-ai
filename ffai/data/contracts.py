@@ -171,6 +171,36 @@ def dbt_command(
     return cmd
 
 
+ACTUALS_TEST = "assert_recorded_actuals_match_stats"
+SAMPLE_LIMIT = 10
+
+
+def _actuals_sample(target: str, invocation: str) -> list[dict[str, Any]]:
+    """Read only this invocation's persisted failures. Never log connection errors or tokens."""
+    import duckdb
+
+    if target == "prod":
+        database = "md:" + os.environ.get("FFAI_MOTHERDUCK_DATABASE", "ffai")
+        database += "?motherduck_token=" + os.environ["MOTHERDUCK_TOKEN"]
+    elif target == "dev":
+        database = os.environ.get("FFAI_DUCKDB_PATH", str(REPO_ROOT / ".duckdb/ffai_dev.duckdb"))
+    else:
+        raise ValueError("unknown dbt target")
+    with duckdb.connect(database, read_only=target == "dev") as conn:
+        result = conn.execute(
+            """
+            select * exclude (run_invocation)
+            from actuals_audit.assert_recorded_actuals_match_stats
+            where run_invocation = ?
+            order by season, week, player_id, model_version, candidate
+            limit ?
+            """,
+            [invocation, SAMPLE_LIMIT],
+        )
+        names = [c[0] for c in result.description]
+        return [dict(zip(names, row, strict=True)) for row in result.fetchall()]
+
+
 def run_silver_contracts(
     *,
     stats_path: str | Path | None = None,
@@ -178,6 +208,7 @@ def run_silver_contracts(
     target_week: int | None = None,
     expected_through: tuple[int, int] | None = None,
     prior_row_count: int | None = None,
+    weekly_predictions_path: str | None = None,
     target: str | None = None,
     project_dir: Path = DBT_PROJECT_DIR,
 ) -> dict[str, Any]:
@@ -195,6 +226,8 @@ def run_silver_contracts(
         expected_through=expected_through,
         prior_row_count=prior_row_count,
     )
+    if weekly_predictions_path:
+        vars_["weekly_predictions_path"] = weekly_predictions_path
     cmd = dbt_command(
         vars_, target=target, project_dir=project_dir, full_refresh=dbt_full_refresh()
     )
@@ -218,6 +251,17 @@ def run_silver_contracts(
         {"target": target, "vars": vars_, "returncode": proc.returncode}
     )
     for check in report["checks"]:
+        if check["name"] == ACTUALS_TEST and check["detail"]["status"] == "fail":
+            dbt = report["summary"]["dbt"]
+            try:
+                rows = _actuals_sample(target, dbt["invocation_id"])
+                json.dumps(rows, allow_nan=False)
+                dbt["actuals_sample"] = rows
+                dbt["actuals_failures"] = check["detail"]["failures"]
+                if not rows:
+                    dbt["diagnostic_error"] = "No failures matched this invocation"
+            except Exception as exc:
+                dbt["diagnostic_error"] = f"Cannot read actuals audit ({type(exc).__name__})"
         if check["name"] == "freshness" and expected_through is not None:
             check["detail"]["expected_through"] = [
                 int(expected_through[0]),

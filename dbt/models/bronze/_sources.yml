@@ -52,7 +52,7 @@ sources:
         meta:
           formatter: template
           external_location: >-
-            read_json('artifacts/predictions/*/week_*.json', filename = true, columns = {
+            read_json('{{ var("weekly_predictions_path", "artifacts/predictions/*/week_*.json") }}', filename = true, columns = {
               'predictions_version': 'VARCHAR', 'season': 'INTEGER', 'week': 'INTEGER',
               'model_version': 'VARCHAR', 'feature_version': 'VARCHAR',
               'generated_at_utc': 'VARCHAR', 'actuals_attached_at_utc': 'VARCHAR',

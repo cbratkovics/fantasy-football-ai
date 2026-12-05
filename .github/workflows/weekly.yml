@@ -64,36 +64,26 @@ jobs:
       - name: dbt deps
         run: dbt deps --project-dir dbt --profiles-dir dbt
       - name: Run the weekly job
-        id: run
-        continue-on-error: true
+        id: outcome
         env:
           MOTHERDUCK_TOKEN: ${{ secrets.MOTHERDUCK_TOKEN }}
+          SEASON: ${{ inputs.season }}
+          WEEK: ${{ inputs.week }}
+          DRY_RUN: ${{ inputs.dry_run }}
           FFAI_DBT_TARGET: prod
           FFAI_DBT_FULL_REFRESH: ${{ inputs.full_refresh == true && '1' || '' }}
         run: |
-          ARGS=""
-          if [ -n "${{ inputs.season }}" ] && [ -n "${{ inputs.week }}" ]; then
-            ARGS="--season ${{ inputs.season }} --week ${{ inputs.week }}"
+          args=()
+          if [ -n "$SEASON" ] && [ -n "$WEEK" ]; then
+            args+=(--season "$SEASON" --week "$WEEK")
           fi
-          if [ "${{ inputs.dry_run }}" = "true" ]; then ARGS="$ARGS --dry-run"; fi
+          if [ "$DRY_RUN" = "true" ]; then args+=(--dry-run); fi
           set +e
-          python scripts/run_weekly.py $ARGS | tee weekly.log
-          echo "exit=$?" >> "$GITHUB_OUTPUT"
-      - name: Read run outcome
-        id: outcome
-        run: |
-          python - <<'EOF' >> "$GITHUB_OUTPUT"
-          import json, glob, os
-          runs = sorted(glob.glob("artifacts/runs/run-*.json"))
-          if runs:
-              log = json.load(open(runs[-1]))
-              print(f"action={log['action']}")
-              print(f"season={log['season']}")
-              print(f"week={log['week']:02d}")
-              print(f"run_id={log['run_id']}")
-          else:
-              print("action=DRY_RUN"); print("season=0"); print("week=00"); print("run_id=none")
-          EOF
+          python scripts/run_weekly.py "${args[@]}" --github-output "$GITHUB_OUTPUT" | tee weekly.log
+          status=("${PIPESTATUS[@]}")
+          # Only the current process may set the outcome. Never reuse a prior committed run.
+          [[ "${status[1]}" == 0 && ( "${status[0]}" == 0 || "${status[0]}" == 2 ) ]] &&
+            grep -Eq '^action=(HOLD|PUBLISH|PROMOTE)$' "$GITHUB_OUTPUT"
       - name: Build the warehouse on MotherDuck and export the gold marts
         # After scoring, before the commit: the full medallion build with every test (the silver
         # contracts already ran inside the job; gold adds the contracts, the reconciliation to
@@ -193,7 +183,7 @@ jobs:
             --label "weekly-hold" \
             --body "scripts/export_decision_lab.py exited ${{ steps.lab.outputs.exit }} after the gold export. Exit 1: the previously published bundle and public copy were re-established and verified; the attempt is recorded in artifacts/decision_lab/_last_attempt.json (committed with the artifacts). Exit 2: the rollback could not be verified, so the commit step restored both paths from the last commit and re-verified them before staging; inspect the run log for the diagnostics. See the run log: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
       - name: Open an issue on HOLD
-        if: ${{ steps.outcome.outputs.action == 'HOLD' }}
+        if: ${{ inputs.dry_run != true && steps.outcome.outputs.action == 'HOLD' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
