@@ -1,3 +1,4 @@
+import { WeeklyStatus } from '@/components/WeeklyStatus'
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
 import { PageShell } from '@/components/ui/PageShell'
@@ -17,6 +18,7 @@ export default function DecisionLabPage() {
       title="Explore a decision"
       lede="Compare a published week, replay a past decision, or learn with a clearly labeled synthetic example."
     >
+      <WeeklyStatus />
       <Suspense fallback={<div role="status" className="border border-[#c5c7c0] bg-[#f8f7f2] p-5 text-base text-[#61706c]">{DECISION_LAB_COPY.load.loading}</div>}>
         <DecisionLab />
       </Suspense>

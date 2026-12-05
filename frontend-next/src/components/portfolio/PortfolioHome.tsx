@@ -1,5 +1,6 @@
 'use client'
 
+import { WeeklyStatus } from '@/components/WeeklyStatus'
 import { useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useQuery } from '@tanstack/react-query'
@@ -83,6 +84,7 @@ export function PortfolioHome() {
             <p className="hero-lede">
               Compare players for one starting slot, understand the points difference, and see what to check before choosing.
             </p>
+            <WeeklyStatus />
             <div className="hero-actions">
               <Link href={ROUTES.startSit} className="portfolio-button primary">
                 Compare my players <ArrowRightIcon />

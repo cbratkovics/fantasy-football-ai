@@ -138,7 +138,11 @@ Commands: `make lab-build`, `make lab-check`, `make lab-test`, `make lab-e2e`, `
 
 ## What runs every Tuesday
 
-`.github/workflows/weekly.yml` runs during the season and commits its results.
+[Weekly delivery history](https://github.com/cbratkovics/fantasy-football-ai/actions/workflows/weekly.yml) · [Latest recorded attempt and publication](frontend-next/src/data/publication-status.json)
+
+The site shows the last committed attempt separately from the last published week and its input cutoff. A HOLD keeps earlier projections available for historical review. The count resets on the next committed PUBLISH or PROMOTE. The site flags attempts older than eight days from September through January, allowing one day beyond the weekly schedule. February through August is archival.
+
+The weekly workflow regenerates this summary with `python scripts/publication_status.py` after any Decision Lab rollback. It never treats a dry run as a publication. If a job fails before committing, the site keeps the last record. Check the Actions summary for the warehouse, bundle, commit and API mirror stages. To verify recovery, match the published week and model across the manifest, API and Decision Lab before relying on them.
 
 ```
 nflverse pull ─▶ data contracts ─▶ drift (PSI) ─▶ as-of features ─▶ score champion
