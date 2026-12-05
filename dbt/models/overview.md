@@ -51,7 +51,9 @@ snapshot-backed views:
   rates, recommendation MAE, mean regret, hit rate, and downside rate per week and position.
   Versioned (ADR-0025): v1 is the served shape and keeps the plain relation name; v2 (latest) adds
   `recommendation_within_3_rate` (reconciled to the artifacts' within-3 at the inclusive
-  threshold) and `recommendation_interval_coverage`. The API pins v1.
+  threshold) and `recommendation_interval_coverage`. The API pins v1. The historical floor-filter panel
+  reads the v2 summary generated from the same export. A full-grain comparison protects v1
+  consumers before publication ([migration and rollback](https://github.com/cbratkovics/fantasy-football-ai/blob/main/docs/adr/0035-policy-panel-migration.md)).
 - `fct_tier_outcomes` — each preseason draft tier and rank next to the realised rank of the
   season that followed.
 - `dim_player_current` / `dim_player_asof` (views, not exported) — the current snapshot version per

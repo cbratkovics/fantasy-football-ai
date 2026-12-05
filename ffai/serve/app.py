@@ -465,10 +465,16 @@ def marts_decisions(
 ) -> schemas.DecisionsResponse:
     """Floor-policy outcomes from fct_decision_policy for one min_floor of the sweep grid."""
     m = _marts()
-    grid = m.min_floors()
+    grid = m.min_floors(version=marts.DECISIONS_MART_VERSION)
     if min_floor not in grid:
         raise HTTPException(422, f"min_floor must be one of the exported grid {grid}")
-    result = m.decisions(min_floor=min_floor, season=season, position=position, candidate=candidate)
+    result = m.decisions(
+        version=marts.DECISIONS_MART_VERSION,
+        min_floor=min_floor,
+        season=season,
+        position=position,
+        candidate=candidate,
+    )
     return schemas.DecisionsResponse(
         source=MART_SOURCE,
         mart="fct_decision_policy",

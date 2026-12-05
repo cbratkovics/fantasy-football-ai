@@ -142,3 +142,10 @@ a,button,input,select,summary,textarea { -webkit-tap-highlight-color:transparent
 @media(prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } *,*::before,*::after { animation-duration:.01ms!important; transition-duration:.01ms!important; } }
 .site-footer nav a { min-height:44px; display:flex; align-items:center; font-size:14px; line-height:1.5; }
 .site-footer nav small { font-size:14px; line-height:1.5; letter-spacing:normal; text-transform:none; color:#dbe5e1; }
+
+/* Keep the wide policy comparison inside its own scroll region. */
+#decision-policy { grid-template-columns: minmax(0, 1fr); margin-top: 24px; border-top: 1px solid #bec2b8; }
+#decision-policy > article, #decision-policy li > div { min-width: 0; overflow-wrap: anywhere; }
+#decision-policy .evaluation-toolbar, #decision-policy .evaluation-toolbar > div,
+#decision-policy .evaluation-toolbar [role="group"] { max-width: 100%; flex-wrap: wrap; }
+#decision-policy .evaluation-toolbar button { min-height: 44px; }

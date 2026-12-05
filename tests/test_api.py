@@ -235,3 +235,38 @@ def test_decisions_mart_is_read_at_an_explicit_version(client) -> None:
     assert body["mart_version"] == marts.DECISIONS_MART_VERSION
     served = set(body["rows"][0])
     assert "recommendation_interval_coverage" not in served, "v1 must not carry v2 columns"
+
+
+def test_legacy_decisions_wire_contract_matches_panel_filters(client):
+    """Pin the serialized v1 keys independently of Pydantic and compare both consumers."""
+    import json
+
+    from scripts.export_policy_panel import EXTRA, OUTPUT
+
+    panel = json.loads(OUTPUT.read_text())
+    group = next(g for g in panel["groups"] if g["season"] is not None and g["min_floor"] == 6)
+    response = client.get("/marts/decisions", params={"season": group["season"], "min_floor": 6})
+    assert response.status_code == 200
+    body = response.json()
+    assert body["mart_version"] == 1 and body["n"] == group["n"]
+    assert set(body) == set(
+        "source mart mart_version export min_floor available_min_floors policy replacement_level n summary rows".split()
+    )
+    common = set(
+        "eligible_decisions recommendations recommendation_rate recommendations_with_outcome recommendation_mae mean_regret hit_rate downside_rate".split()
+    )
+    keys = common | set(
+        "season week position model_version candidate min_floor reviews review_rate review_mae".split()
+    )
+    assert all(set(row) == keys for row in body["rows"])
+    by_cohort = {row["cohort"]: row for row in group["summary"]}
+    assert {s["cohort"] for s in body["summary"]} == set(by_cohort)
+    for row in body["summary"]:
+        assert set(row) == common | {"cohort"}
+        new = by_cohort[row["cohort"]]
+        assert set(new) == set(row) | EXTRA
+        for key in common:
+            if row[key] is None:
+                assert new[key] is None
+            else:
+                assert new[key] == pytest.approx(row[key], abs=1e-9)

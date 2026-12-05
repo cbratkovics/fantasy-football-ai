@@ -23,10 +23,10 @@ export const PLATFORM_STORIES = [
   {
     id: 'versioning', title: 'Evolve a mart without breaking its consumer', model: 'model.ffai_dbt.fct_decision_policy.v2',
     problem: 'New interval metrics should not silently change an existing API contract.',
-    choice: 'v1 retains alias fct_decision_policy; latest v2 exports as fct_decision_policy_v2 and adds within-3 rate and interval coverage.',
-    tradeoff: 'An unversioned dbt ref resolves to latest, while /marts/decisions deliberately pins v1. Exported does not mean served.',
-    proof: 'dbt/tests/gold/assert_decision_within_3_reconciles_to_eval_artifacts.sql', adr: 'docs/adr/0025-versioned-decisions-mart.md',
-    effect: 'The response now reports mart_version from the serving constant; it remains a backwards-compatible v1 API.',
+    choice: 'The floor-filter panel reads published v2 summaries for within-3 rate and interval coverage. The existing API keeps the v1 alias and response.',
+    tradeoff: 'The site and API can deploy at different times. Each view shows its own export date and never combines releases.',
+    proof: 'dbt/tests/gold/assert_decision_policy_versions_agree.sql', adr: 'docs/adr/0035-policy-panel-migration.md',
+    effect: 'A full-grain comparison blocks publication on drift. Switch the panel to the legacy API to inspect v1 or roll back the default.',
   },
   {
     id: 'rollups', title: 'Keep metrics stable across sources and rollups', model: 'model.ffai_dbt.slv_predictions',

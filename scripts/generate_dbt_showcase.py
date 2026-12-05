@@ -95,9 +95,18 @@ def generate() -> dict:
                 )
             )
             export = layer == "gold" and spec.get("config", {}).get("meta", {}).get("export", True)
+            excluded = {
+                field
+                for selection in (ver or {}).get("columns", [])
+                for field in selection.get("exclude", [])
+            }
+            consumer = CONSUMERS.get(name, "No direct application consumer documented")
+            if name == "fct_decision_policy" and version == 2:
+                consumer = "Historical floor-filter panel via scripts/export_policy_panel.py"
             columns = [
                 {k: c.get(k) for k in ("name", "data_type", "description") if c.get(k) is not None}
                 for c in spec.get("columns", [])
+                if c["name"] not in excluded
             ]
             refs = sorted(set(__import__("re").findall(r"ref\(['\"]([^'\"]+)", text)))
             nodes.append(
@@ -119,7 +128,7 @@ def generate() -> dict:
                     "yamlPath": spec["yaml_path"],
                     "sqlExcerpt": "\n".join(text.splitlines()[:24]),
                     "exported": bool(export),
-                    "consumer": CONSUMERS.get(name, "No direct application consumer documented"),
+                    "consumer": consumer,
                 }
             )
     nodes.sort(key=lambda n: n["uniqueId"])

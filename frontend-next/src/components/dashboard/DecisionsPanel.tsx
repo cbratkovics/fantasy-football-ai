@@ -3,7 +3,8 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { getDecisions } from '@/lib/api/marts'
-import type { DecisionSummaryRow, DecisionsResponse } from '@/lib/api/types'
+import type { DecisionSummaryRow } from '@/lib/api/types'
+import panel from '@/data/policy-panel.json'
 import { fmtInt, fmtNum, fmtPct, fmtUtc, shortHash } from '@/lib/format'
 import { COHORTS, UNITS } from '@/lib/project'
 import { PERFORMANCE_COPY } from '@/content/performance'
@@ -14,22 +15,34 @@ const DEFAULT_MIN_FLOOR = 6
 const SUMMARY_ORDER = COHORTS
 const COPY = PERFORMANCE_COPY.decisions
 
-/**
- * Floor-policy outcomes from the gold mart fct_decision_policy, swept over the exported
- * min_floor grid. Every figure is read from the API; the only client-side work is choosing
- * which threshold and season to display.
- */
-export function DecisionsPanel({ seasons }: { seasons: number[] }) {
+type DisplayRow = DecisionSummaryRow & {
+  recommendation_within_3_rate?: number | null
+  recommendation_interval_coverage?: number | null
+}
+
+export function DecisionsPanel() {
+  const [legacy, setLegacy] = useState(process.env.NEXT_PUBLIC_POLICY_VERSION === '1')
   const [minFloor, setMinFloor] = useState<number>(DEFAULT_MIN_FLOOR)
   const [season, setSeason] = useState<number | undefined>(undefined)
   const decisions = useQuery({
-    queryKey: ['marts', 'decisions', minFloor, season],
-    queryFn: () => getDecisions({ min_floor: minFloor, season }),
+    queryKey: ['marts', 'decisions', 1, minFloor, season],
+    queryFn: async () => {
+      const result = await getDecisions({ min_floor: minFloor, season })
+      if (result.mart_version !== 1 || result.min_floor !== minFloor) throw new Error('Unexpected legacy policy contract')
+      return result
+    },
+    enabled: legacy,
   })
-  const d: DecisionsResponse | undefined = decisions.data
-  const grid = d?.available_min_floors ?? [minFloor]
-  const summary = [...(d?.summary ?? [])].sort((x, y) => SUMMARY_ORDER.indexOf(x.cohort) - SUMMARY_ORDER.indexOf(y.cohort))
-  const overall = summary.find((s) => s.cohort === 'ALL')
+  const group = panel.groups.find(g => g.min_floor === minFloor && g.season === (season ?? null))
+  const d = legacy ? decisions.data : group && {
+    ...group, mart: panel.mart, mart_version: panel.mart_version, export: panel.export,
+    policy: 'Recommend when the prediction floor meets the selected threshold. Otherwise review.',
+    replacement_level: 'Predicted points at the weekly position rank cutoff (QB 12, RB 24, WR 24, TE 12).',
+  }
+  const grid = legacy ? decisions.data?.available_min_floors ?? [minFloor] : panel.available_min_floors
+  const summary: DisplayRow[] = [...(d?.summary ?? [])].sort((x, y) => SUMMARY_ORDER.indexOf(x.cohort) - SUMMARY_ORDER.indexOf(y.cohort))
+  const overall = summary.find(s => s.cohort === 'ALL')
+  const seasons = panel.seasons
 
   return (
     <section id="decision-policy" className="method-grid scroll-mt-24" aria-label="Decision policy from the gold marts">
@@ -37,9 +50,18 @@ export function DecisionsPanel({ seasons }: { seasons: number[] }) {
         <small>07 / DECISIONS · READ FROM GOLD MARTS EXPORTED BY THE WEEKLY BUILD</small>
         <h2>{COPY.title}</h2>
         <p>
-          {COPY.intro} <code>fct_decision_policy</code>, a gold table built by dbt and exported to parquet by the weekly job; the API
-          serves it in-process. The evaluation figures above still come from the committed artifacts.
-          {' '}<Link className="font-bold underline" href="/data-platform?model=model.ffai_dbt.fct_decision_policy.v1#model-inspector">Inspect this model</Link>.
+          {COPY.intro} {legacy ? 'the v1 API' : 'a v2 summary published with the site'}.
+          Each model and candidate counts separately, so a player can appear more than once.
+          {' '}<Link className="font-bold underline" href={`/data-platform?model=model.ffai_dbt.fct_decision_policy.v${legacy ? 1 : 2}#model-inspector`}>Inspect this model</Link>.
+        </p>
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Policy contract">
+          {[false, true].map(v1 => <button key={String(v1)} aria-pressed={legacy === v1}
+            className="rounded-md border border-[#176e5a] px-3 py-2 text-sm font-semibold aria-pressed:bg-[#145744] aria-pressed:text-white"
+            onClick={() => setLegacy(v1)}>{v1 ? 'v1 · Legacy API' : 'v2 · Published summary'}</button>)}
+        </div>
+        <p className="mt-3 text-sm" role="status">
+          {legacy ? 'The legacy API omits both interval metrics. Check its export date before comparing releases.'
+            : `Shared fields matched v1 across all ${fmtInt(panel.export.row_count)} rows in the ${fmtUtc(panel.export.exported_at_utc)} export.`}
         </p>
 
         <div className="evaluation-toolbar">
@@ -68,9 +90,10 @@ export function DecisionsPanel({ seasons }: { seasons: number[] }) {
           </div>
         </div>
 
-        {decisions.isPending && <LoadingState label="Reading fct_decision_policy…" />}
-        {decisions.isError && <ErrorState error={decisions.error} context="GET /marts/decisions" />}
+        {legacy && decisions.isPending && <LoadingState label="Reading fct_decision_policy…" />}
+        {legacy && decisions.isError && <ErrorState error={decisions.error} context="GET /marts/decisions" />}
 
+        {(!legacy || decisions.isSuccess) && !overall && <p role="status">No rows for these filters in this release.</p>}
         {d && overall && (
           <>
             <div className="evaluation-kpis">
@@ -96,6 +119,15 @@ export function DecisionsPanel({ seasons }: { seasons: number[] }) {
               </article>
             </div>
 
+            {!legacy && <div className="mt-5 rounded-lg border border-[#c7ccc5] bg-white p-4" data-testid="interval-outcomes">
+              <h3 className="font-semibold">How often did the forecast land close to the result?</h3>
+              {overall.recommendations_with_outcome ? <p>
+                Across {fmtInt(overall.recommendations_with_outcome)} recommendations with outcomes, <strong>{fmtPct(overall.recommendation_within_3_rate)}</strong> were within ±3 PPR points.
+                {' '}<strong>{fmtPct(overall.recommendation_interval_coverage)}</strong> of actual scores fell inside the predicted floor and ceiling, inclusive.
+              </p> : <p>No realized outcomes for these recommendations.</p>}
+              <p className="text-sm">Both rates weight each realized recommendation equally. Unplayed games contribute to neither rate.</p>
+            </div>}
+
             <div className="mt-6 overflow-x-auto border border-[#d1d3cd] bg-white">
               <table className="w-full min-w-[640px] text-left font-mono text-xs">
                 <thead className="bg-[#f8f7f2] text-[9px] uppercase tracking-widest text-[#61706c]">
@@ -105,6 +137,7 @@ export function DecisionsPanel({ seasons }: { seasons: number[] }) {
                     <th className="px-3 py-2 text-right">Recommended</th>
                     <th className="px-3 py-2 text-right">Rate</th>
                     <th className="px-3 py-2 text-right">With outcome</th>
+                    {!legacy && <><th className="px-3 py-2 text-right">Within ±3</th><th className="px-3 py-2 text-right">Interval coverage</th></>}
                     <th className="px-3 py-2 text-right">Rec. MAE</th>
                     <th className="px-3 py-2 text-right">Mean regret</th>
                     <th className="px-3 py-2 text-right">Hit rate</th>
@@ -112,13 +145,14 @@ export function DecisionsPanel({ seasons }: { seasons: number[] }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {summary.map((s: DecisionSummaryRow) => (
+                  {summary.map((s) => (
                     <tr key={s.cohort} className="border-t border-[#e4e5dd]">
                       <td className="px-3 py-2 font-bold">{s.cohort}</td>
                       <td className="px-3 py-2 text-right">{fmtInt(s.eligible_decisions)}</td>
                       <td className="px-3 py-2 text-right">{fmtInt(s.recommendations)}</td>
                       <td className="px-3 py-2 text-right">{fmtPct(s.recommendation_rate)}</td>
                       <td className="px-3 py-2 text-right">{fmtInt(s.recommendations_with_outcome)}</td>
+                      {!legacy && <><td className="px-3 py-2 text-right">{fmtPct(s.recommendation_within_3_rate)}</td><td className="px-3 py-2 text-right">{fmtPct(s.recommendation_interval_coverage)}</td></>}
                       <td className="px-3 py-2 text-right">{fmtNum(s.recommendation_mae, 2)}</td>
                       <td className="px-3 py-2 text-right">{fmtNum(s.mean_regret, 1)}</td>
                       <td className="px-3 py-2 text-right">{fmtPct(s.hit_rate)}</td>
@@ -137,8 +171,8 @@ export function DecisionsPanel({ seasons }: { seasons: number[] }) {
                 <div>
                   <b>export</b>
                   <p>
-                    {d.mart} v{d.mart_version} · {fmtInt(d.export.row_counts[d.mart])} rows · exported {fmtUtc(d.export.exported_at_utc)} from target {d.export.target ?? '—'} ·
-                    commit {shortHash(d.export.code_commit)} · {fmtInt(d.n)} season-week-position rows at this threshold
+                    {d.mart} v{d.mart_version} · {fmtInt('row_count' in d.export ? d.export.row_count : d.export.row_counts[d.mart])} rows · exported {fmtUtc(d.export.exported_at_utc)} from target {d.export.target ?? '—'} ·
+                    commit {shortHash(d.export.code_commit)} · {fmtInt(d.n)} policy rows at this threshold
                   </p>
                 </div>
               </li>

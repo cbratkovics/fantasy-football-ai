@@ -106,8 +106,8 @@ startup and performs no MotherDuck query on a request.
 
 An exported relation is not automatically an API contract. The latest dbt decision-policy model
 is v2, while `/marts/decisions` deliberately pins the backwards-compatible v1 relation. The API
-reports that served mart version, and both relation aliases may coexist in an export. The floor
-policy applies an implemented threshold to forecast intervals; it should not be confused with
+reports that served mart version, and both relation aliases may coexist in an export. The [historical floor filter](adr/0035-policy-panel-migration.md) consumes v2 summaries and
+retains a v1 rollback. The floor policy applies an implemented threshold to forecast intervals; it should not be confused with
 the evaluator's optional `decision_score` sweep, for which current artifacts contain no scorer.
 
 ## Validation and reproducible evidence

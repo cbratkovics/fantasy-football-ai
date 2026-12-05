@@ -119,6 +119,10 @@ predictions file, the champion's frozen test predictions, the evaluation artifac
 half-PPR figures are derived from the PPR prediction by the same scoring rules using the as-of
 reception estimate carried in each record.
 
+The [floor-filter panel](adr/0035-policy-panel-migration.md) reads a v2 summary shipped with
+the frontend. Its optional legacy view uses the v1 API. The two paths can update independently
+and display the export time of the selected source.
+
 ## What is intentionally absent
 
 Redis, Celery, auth, payments, LLM/RAG, WebSockets, weather/injury/opponent features, scraping,
