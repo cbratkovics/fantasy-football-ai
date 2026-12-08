@@ -1,20 +1,20 @@
 {
   "attempt": {
-    "run_id": "run-20261202T073115Z",
+    "run_id": "run-20261208T214319Z",
     "season": 2026,
-    "week": 13,
-    "action": "HOLD",
-    "at_utc": "2026-12-02T07:31:15+00:00"
+    "week": 14,
+    "action": "PUBLISH",
+    "at_utc": "2026-12-08T21:43:19+00:00"
   },
-  "consecutive_holds": 3,
-  "reason": "Data contract",
+  "consecutive_holds": 0,
+  "reason": null,
   "published": {
     "season": 2026,
-    "week": 10,
-    "generated_at_utc": "2026-11-10T17:28:00+00:00",
+    "week": 14,
+    "generated_at_utc": "2026-12-08T21:43:58+00:00",
     "data_through": {
       "season": 2026,
-      "week": 9
+      "week": 13
     }
   },
   "lab_matches": true

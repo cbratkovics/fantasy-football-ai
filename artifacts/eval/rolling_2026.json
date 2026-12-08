@@ -142,17 +142,34 @@
       "n": 327,
       "champion": {
         "n": 327,
-        "mae": 4.247,
+        "mae": 4.2472,
         "within_3_rate": 0.5046,
-        "baseline_mae": 4.5233
+        "baseline_mae": 4.5256
       },
       "challenger": {
         "n": 327,
-        "mae": 4.2538,
+        "mae": 4.2548,
         "within_3_rate": 0.5046,
-        "baseline_mae": 4.5233
+        "baseline_mae": 4.5256
       },
-      "scored_at_utc": "2026-11-10T17:27:34+00:00"
+      "scored_at_utc": "2026-12-08T21:43:19+00:00"
+    },
+    {
+      "week": 10,
+      "n": 309,
+      "champion": {
+        "n": 309,
+        "mae": 4.8177,
+        "within_3_rate": 0.4369,
+        "baseline_mae": 4.9818
+      },
+      "challenger": {
+        "n": 309,
+        "mae": 4.7965,
+        "within_3_rate": 0.4207,
+        "baseline_mae": 4.9818
+      },
+      "scored_at_utc": "2026-12-08T21:43:19+00:00"
     }
   ]
 }

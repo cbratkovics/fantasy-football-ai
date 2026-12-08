@@ -41,7 +41,7 @@
  },
  "publication": {
   "action": "PUBLISH",
-  "note": "predictions/2026/week_04.json produced by run-20260929T161927Z (PUBLISH); manifest last_run at export: run-20261110T172734Z PUBLISH season 2026 week 10 at 2026-11-10T17:27:34+00:00",
+  "note": "predictions/2026/week_04.json produced by run-20260929T161927Z (PUBLISH); manifest last_run at export: run-20261208T214319Z PUBLISH season 2026 week 14 at 2026-12-08T21:43:19+00:00",
   "run_id": "run-20260929T161927Z",
   "status": "published"
  },
@@ -11048,14 +11048,14 @@
    {
     "path": "artifacts/marts/fct_player_week.parquet",
     "role": "mart",
-    "rows": 30196,
-    "sha256": "3876bbc8dc40a96639c3617129c61116e5223da270e9cafc833af2b7efdb7019"
+    "rows": 30943,
+    "sha256": "d63ef52e5325751f834b4ec106b09859314690c1bd9fa4e1b705b4e47d4ab9e4"
    },
    {
     "path": "artifacts/marts/_export_manifest.json",
     "role": "mart_export_manifest",
     "rows": null,
-    "sha256": "b2366943382f6a2c8664472fd24700fc6000952cf8c2d9e454054d7b0f317d94"
+    "sha256": "aec5b4ac7b9a8eec0897e349940cc5baee8f720a039374de5b4b12922e881a56"
    },
    {
     "path": "artifacts/predictions/2026/week_04.json",
@@ -11073,14 +11073,14 @@
     "path": "artifacts/eval/rolling_2026.json",
     "role": "rolling_eval",
     "rows": null,
-    "sha256": "a866f162af4ca5d78c0b1046397d311715b7b56376702ab0e91b25a15f3812de"
+    "sha256": "0c0900c0399332413e1bc5eaa2b4b82d7e392e83a7f990630b8468106e4baf19"
    }
   ],
   "mart": "fct_player_week",
   "mart_export": {
-   "code_commit": "a2d367808586edae4cdea3e908cd3f764c993878",
-   "exported_at_utc": "2026-11-10T17:28:23+00:00",
-   "invocation_id": "1e87a780-df0b-432a-9428-90ab7e480e19",
+   "code_commit": "4f2505ba5cfece56a1108c6d93eae9b607e6782e",
+   "exported_at_utc": "2026-12-08T21:44:19+00:00",
+   "invocation_id": "0aa2caaa-86be-44a2-80cb-561b30905990",
    "target": "prod"
   }
  },

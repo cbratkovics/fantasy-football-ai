@@ -1,0 +1,205 @@
+{
+  "run_id": "run-20261208T214319Z",
+  "at_utc": "2026-12-08T21:43:19+00:00",
+  "dry_run": false,
+  "steps": [
+    {
+      "step": "season_week",
+      "season": 2026,
+      "week": 14
+    },
+    {
+      "step": "stats",
+      "loaded_rows": 44682,
+      "rows_before_target_week": 44682,
+      "dropped_partial_rows": 0
+    },
+    {
+      "step": "contracts",
+      "ok": true,
+      "failures": [],
+      "summary": {
+        "dbt": {
+          "elapsed_s": 8.440747261047363,
+          "invocation_id": "ff47d4a5-af78-4f5a-9597-572e9e95c04c",
+          "status_counts": {
+            "success": 14,
+            "pass": 66
+          },
+          "n_checks": 66,
+          "target": "prod",
+          "vars": {
+            "stats_path": "data/cache/player_stats_2019-2026_2026-12-08.parquet",
+            "target_season": 2026,
+            "target_week": 14,
+            "expected_season": 2026,
+            "expected_week": 13,
+            "prior_row_count": 44360,
+            "weekly_predictions_path": "/tmp/tmpryqflf5v/predictions/*/week_*.json"
+          },
+          "returncode": 0
+        },
+        "original_dbt": {
+          "elapsed_s": 9.456307411193848,
+          "invocation_id": "c3b1e6e7-cbab-4a37-b32b-529e888112d6",
+          "status_counts": {
+            "success": 14,
+            "pass": 65,
+            "fail": 1
+          },
+          "n_checks": 66,
+          "target": "prod",
+          "vars": {
+            "stats_path": "data/cache/player_stats_2019-2026_2026-12-08.parquet",
+            "target_season": 2026,
+            "target_week": 14,
+            "expected_season": 2026,
+            "expected_week": 13,
+            "prior_row_count": 44360
+          },
+          "returncode": 1,
+          "actuals_sample": [
+            {
+              "source": "weekly",
+              "source_file": "artifacts/predictions/2026/week_09.json",
+              "player_display_name": "Chig Okonkwo",
+              "player_id": "00-0037809",
+              "season": 2026,
+              "week": 9,
+              "model_version": "20260911-asof_v1-d333de20",
+              "candidate": "rf",
+              "actual_recorded": 11.6,
+              "actual_from_stats": 11.7,
+              "delta": 0.09999999999999964
+            },
+            {
+              "source": "weekly",
+              "source_file": "artifacts/predictions/2026/week_09.json",
+              "player_display_name": "Jayden Daniels",
+              "player_id": "00-0039910",
+              "season": 2026,
+              "week": 9,
+              "model_version": "20260911-asof_v1-d333de20",
+              "candidate": "rf",
+              "actual_recorded": 14.52,
+              "actual_from_stats": 14.560000000000002,
+              "delta": 0.0400000000000027
+            }
+          ],
+          "actuals_failures": 2
+        },
+        "restatement": "Verified against published mart and fresh stats. Staged pending publication.",
+        "rows": 44682,
+        "players": 1460,
+        "latest": [
+          2026,
+          13
+        ]
+      }
+    },
+    {
+      "step": "drift",
+      "status": "warn",
+      "window_weeks": [
+        10,
+        11,
+        12,
+        13
+      ],
+      "positions": {
+        "QB": {
+          "status": "warn",
+          "median_monitored": 0.1535,
+          "flagged": [],
+          "severe": [],
+          "n": 137,
+          "reference_mode": "bucket"
+        },
+        "RB": {
+          "status": "warn",
+          "median_monitored": 0.0669,
+          "flagged": [
+            "fantasy_points_ppr_L1",
+            "rushing_yards_L1"
+          ],
+          "severe": [],
+          "n": 333,
+          "reference_mode": "bucket"
+        },
+        "WR": {
+          "status": "ok",
+          "median_monitored": 0.0392,
+          "flagged": [],
+          "severe": [],
+          "n": 514,
+          "reference_mode": "bucket"
+        },
+        "TE": {
+          "status": "ok",
+          "median_monitored": 0.0385,
+          "flagged": [],
+          "severe": [],
+          "n": 287,
+          "reference_mode": "bucket"
+        }
+      },
+      "report": "drift/run-20261208T214319Z.json"
+    },
+    {
+      "step": "rolling_eval",
+      "week": 9,
+      "actuals_attached": 327,
+      "champion": {
+        "n": 327,
+        "mae": 4.2472,
+        "within_3_rate": 0.5046,
+        "baseline_mae": 4.5256
+      },
+      "challenger": {
+        "n": 327,
+        "mae": 4.2548,
+        "within_3_rate": 0.5046,
+        "baseline_mae": 4.5256
+      },
+      "revised": true
+    },
+    {
+      "step": "rolling_eval",
+      "week": 10,
+      "actuals_attached": 309,
+      "champion": {
+        "n": 309,
+        "mae": 4.8177,
+        "within_3_rate": 0.4369,
+        "baseline_mae": 4.9818
+      },
+      "challenger": {
+        "n": 309,
+        "mae": 4.7965,
+        "within_3_rate": 0.4207,
+        "baseline_mae": 4.9818
+      },
+      "revised": false
+    },
+    {
+      "step": "promotion_rule",
+      "promote": false,
+      "reason": "challenger won 2/4 recent weeks (needs 4/4)",
+      "weeks_scored": 10
+    },
+    {
+      "step": "score",
+      "week": 14,
+      "n": 747,
+      "model_version": "20260911-asof_v1-d333de20"
+    }
+  ],
+  "season": 2026,
+  "week": 14,
+  "action": "PUBLISH",
+  "reasons": [
+    "drift warning on RB:fantasy_points_ppr_L1, RB:rushing_yards_L1",
+    "contracts ok, drift within limits",
+    "no promotion: challenger won 2/4 recent weeks (needs 4/4)"
+  ]
+}

@@ -263,16 +263,16 @@
    "ceiling": 27.44,
    "receptions_estimate": 0.0,
    "candidate": "rf",
-   "actual": 14.52,
+   "actual": 14.56,
    "actuals_by_format": {
-    "standard": 14.52,
-    "half": 14.52,
-    "ppr": 14.52
+    "standard": 14.56,
+    "half": 14.56,
+    "ppr": 14.56
    },
    "actual_rules_id": "ffai-nflverse-v1",
-   "actual_source_revision": "2ee4e5f8d07266a718ff7e6086c5d937e49a5a3db3c7f509e3e3d2e0f2141fc8",
+   "actual_source_revision": "57e4b9634d8192dac6ada4083c09956ed4b9610bb27b33c93bcb933751fe7046",
    "actual_receptions": 0,
-   "actual_receptions_revision": "2ee4e5f8d07266a718ff7e6086c5d937e49a5a3db3c7f509e3e3d2e0f2141fc8"
+   "actual_receptions_revision": "57e4b9634d8192dac6ada4083c09956ed4b9610bb27b33c93bcb933751fe7046"
   },
   {
    "player_id": "00-0033077",
@@ -2756,16 +2756,16 @@
    "ceiling": 16.1,
    "receptions_estimate": 4.33,
    "candidate": "rf",
-   "actual": 11.6,
+   "actual": 11.7,
    "actuals_by_format": {
-    "standard": 5.6,
-    "half": 8.6,
-    "ppr": 11.6
+    "standard": 5.7,
+    "half": 8.7,
+    "ppr": 11.7
    },
    "actual_rules_id": "ffai-nflverse-v1",
-   "actual_source_revision": "f1f6b1bd4b7b77656da7fe69b027e01ec0e8cc8a1fa76ddfda8a90c2cfa5499a",
+   "actual_source_revision": "ab40eba681b789c0fa52c829901286dfa62bed1ddceefba98512c1e4558afbf2",
    "actual_receptions": 6.0,
-   "actual_receptions_revision": "f1f6b1bd4b7b77656da7fe69b027e01ec0e8cc8a1fa76ddfda8a90c2cfa5499a"
+   "actual_receptions_revision": "ab40eba681b789c0fa52c829901286dfa62bed1ddceefba98512c1e4558afbf2"
   },
   {
    "player_id": "00-0037256",
@@ -11534,5 +11534,63 @@
    "actual": null
   }
  ],
- "actuals_attached_at_utc": "2026-11-10T17:27:56+00:00"
+ "actuals_attached_at_utc": "2026-11-10T17:27:56+00:00",
+ "outcome_revisions": [
+  {
+   "player_id": "00-0037809",
+   "previous": {
+    "actual": 11.6,
+    "actuals_by_format": {
+     "standard": 5.6,
+     "half": 8.6,
+     "ppr": 11.6
+    },
+    "actual_rules_id": "ffai-nflverse-v1",
+    "actual_source_revision": "f1f6b1bd4b7b77656da7fe69b027e01ec0e8cc8a1fa76ddfda8a90c2cfa5499a",
+    "actual_receptions": 6.0,
+    "actual_receptions_revision": "f1f6b1bd4b7b77656da7fe69b027e01ec0e8cc8a1fa76ddfda8a90c2cfa5499a"
+   },
+   "replacement": {
+    "actual": 11.7,
+    "actuals_by_format": {
+     "standard": 5.7,
+     "half": 8.7,
+     "ppr": 11.7
+    },
+    "actual_rules_id": "ffai-nflverse-v1",
+    "actual_source_revision": "ab40eba681b789c0fa52c829901286dfa62bed1ddceefba98512c1e4558afbf2",
+    "actual_receptions": 6.0,
+    "actual_receptions_revision": "ab40eba681b789c0fa52c829901286dfa62bed1ddceefba98512c1e4558afbf2"
+   },
+   "revised_at_utc": "2026-12-08T21:43:36+00:00"
+  },
+  {
+   "player_id": "00-0039910",
+   "previous": {
+    "actual": 14.52,
+    "actuals_by_format": {
+     "standard": 14.52,
+     "half": 14.52,
+     "ppr": 14.52
+    },
+    "actual_rules_id": "ffai-nflverse-v1",
+    "actual_source_revision": "2ee4e5f8d07266a718ff7e6086c5d937e49a5a3db3c7f509e3e3d2e0f2141fc8",
+    "actual_receptions": 0,
+    "actual_receptions_revision": "2ee4e5f8d07266a718ff7e6086c5d937e49a5a3db3c7f509e3e3d2e0f2141fc8"
+   },
+   "replacement": {
+    "actual": 14.56,
+    "actuals_by_format": {
+     "standard": 14.56,
+     "half": 14.56,
+     "ppr": 14.56
+    },
+    "actual_rules_id": "ffai-nflverse-v1",
+    "actual_source_revision": "57e4b9634d8192dac6ada4083c09956ed4b9610bb27b33c93bcb933751fe7046",
+    "actual_receptions": 0,
+    "actual_receptions_revision": "57e4b9634d8192dac6ada4083c09956ed4b9610bb27b33c93bcb933751fe7046"
+   },
+   "revised_at_utc": "2026-12-08T21:43:36+00:00"
+  }
+ ]
 }
