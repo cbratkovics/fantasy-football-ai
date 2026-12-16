@@ -19,7 +19,7 @@
   },
   "data_through": {
     "season": 2026,
-    "week": 13
+    "week": 14
   },
   "eval_id": "eval-20260911-20260911-asof_v1-d333de20-rf",
   "evaluations": [
@@ -41,21 +41,21 @@
   "feature_version": "asof_v1",
   "last_run": {
     "action": "PUBLISH",
-    "at_utc": "2026-12-08T21:43:19+00:00",
+    "at_utc": "2026-12-16T04:39:01+00:00",
     "reasons": [
-      "drift warning on RB:fantasy_points_ppr_L1, RB:rushing_yards_L1",
+      "drift warning on QB:fantasy_points_ppr_L5_avg, RB:fantasy_points_ppr_L1, RB:rushing_yards_L1",
       "contracts ok, drift within limits",
       "no promotion: challenger won 2/4 recent weeks (needs 4/4)"
     ],
-    "run_id": "run-20261208T214319Z",
+    "run_id": "run-20261216T043901Z",
     "season": 2026,
-    "stats_rows": 44682,
-    "week": 14
+    "stats_rows": 45026,
+    "week": 15
   },
   "manifest_version": "1.0",
   "predictions": {
-    "latest": "predictions/2026/week_14.json"
+    "latest": "predictions/2026/week_15.json"
   },
   "tiers_version": "20260911-tiers_prevseason_v1-2024-mpc8",
-  "updated_at_utc": "2026-12-08T21:44:00+00:00"
+  "updated_at_utc": "2026-12-16T04:39:29+00:00"
 }

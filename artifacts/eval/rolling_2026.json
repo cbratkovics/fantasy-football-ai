@@ -170,6 +170,23 @@
         "baseline_mae": 4.9818
       },
       "scored_at_utc": "2026-12-08T21:43:19+00:00"
+    },
+    {
+      "week": 14,
+      "n": 344,
+      "champion": {
+        "n": 344,
+        "mae": 4.4964,
+        "within_3_rate": 0.4884,
+        "baseline_mae": 4.8102
+      },
+      "challenger": {
+        "n": 344,
+        "mae": 4.5816,
+        "within_3_rate": 0.468,
+        "baseline_mae": 4.8102
+      },
+      "scored_at_utc": "2026-12-16T04:39:01+00:00"
     }
   ]
 }

@@ -1,9 +1,9 @@
 {
- "built_at_utc": "2026-12-08T21:44:30+00:00",
- "code_revision": "4f2505ba5cfece56a1108c6d93eae9b607e6782e",
+ "built_at_utc": "2026-12-16T04:40:02+00:00",
+ "code_revision": "f8e7c34040815b6aa58893fe09450e75bfbb4ab8",
  "duckdb_version": "1.5.5",
  "exporter_version": "1.0.0",
- "manifest_content_sha256": "fc31794179d1082d342438bde1dfc2ad2dcd60c0195d7b23baf2e43695d5eb76",
- "manifest_file_sha256": "cadd2e2faa319e81739d92d19af692b0dd440f85b34c859fa314eb4dd6cb5484",
+ "manifest_content_sha256": "aeee411653fe35cbba3c0f4f335b10d164cc05434fbb17b09f3a509e5d963d7b",
+ "manifest_file_sha256": "01918dee98f5275cf0a251488a9125bacb0754dfe0b54ac7212493332a9f4e57",
  "python_version": "3.11.18"
 }

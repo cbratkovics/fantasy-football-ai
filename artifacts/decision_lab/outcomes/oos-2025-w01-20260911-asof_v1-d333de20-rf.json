@@ -3,9 +3,9 @@
   "observed": 301,
   "scored": 301
  },
- "inputs_content_sha256": "9ff119a3d17afb42a1d7e10174c9cc6e958b60807a312a9f943edc1f8382dbb4",
+ "inputs_content_sha256": "f8d1ab78dc139d753f6d6ab912d9a9c1471ded7f7aeb4991b762da07e1dbcedd",
  "model_version": "20260911-asof_v1-d333de20",
- "observed_at_utc": "2026-12-08T21:44:19+00:00",
+ "observed_at_utc": "2026-12-16T04:39:49+00:00",
  "rows": [
   {
    "actual": 25.66,
@@ -1522,14 +1522,14 @@
    {
     "path": "artifacts/marts/fct_player_week.parquet",
     "role": "mart",
-    "rows": 30943,
-    "sha256": "d63ef52e5325751f834b4ec106b09859314690c1bd9fa4e1b705b4e47d4ab9e4"
+    "rows": 31690,
+    "sha256": "e7d6ef0a5c381a54252ce42491216ed4c113cce8b8953d9a357589233f0b0afb"
    },
    {
     "path": "artifacts/marts/_export_manifest.json",
     "role": "mart_export_manifest",
     "rows": null,
-    "sha256": "aec5b4ac7b9a8eec0897e349940cc5baee8f720a039374de5b4b12922e881a56"
+    "sha256": "81045d05fd9d79e94303e50105a0218606685095172eb91c78250c0d59a386b5"
    }
   ],
   "mart": "fct_player_week"
