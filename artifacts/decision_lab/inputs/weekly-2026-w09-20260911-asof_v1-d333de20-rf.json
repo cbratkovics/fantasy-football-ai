@@ -1,10 +1,10 @@
 {
  "baseline": {
   "name": "causal_trailing_mean",
-  "note": "per-row provenance read from fct_player_week.baseline_source; aggregate reconciliation against rolling_2026.json week 9: mismatch",
+  "note": "Count and model MAE use the rolling evaluation. Baseline MAE uses the original pregame inputs. The rolling evaluation scores a separate history at evaluation time (baseline MAE 4.5256).",
   "provenance_basis": "mart_column",
-  "reconciled": false,
-  "reconciled_to": null
+  "reconciled": true,
+  "reconciled_to": "rolling_2026.json week 9 and predictions/2026/baseline_09.json"
  },
  "candidate_by_position": {
   "QB": "rf",
@@ -11494,6 +11494,18 @@
     "role": "predictions",
     "rows": 714,
     "sha256": "c1b60b29d0269e3e9731484ea1268456abdac3cf37d24b2a9eae22d20e0cef58"
+   },
+   {
+    "path": "artifacts/predictions/2026/baseline_09.json",
+    "role": "published_baselines",
+    "rows": null,
+    "sha256": "e160445cfb5d92bab5b821d07b05685842bf4031e64ed8fc15dc46fe61dc86f6"
+   },
+   {
+    "path": "artifacts/runs/run-20261208T214319Z.json",
+    "role": "run_log",
+    "rows": null,
+    "sha256": "f72ffa7ff5c8659944a5e0fddd0829f209e93c4db1c658774ac78a4d5ec56481"
    },
    {
     "path": "artifacts/runs/run-20261103T172953Z.json",

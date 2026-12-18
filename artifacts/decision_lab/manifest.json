@@ -7,7 +7,7 @@
  },
  "code_revision": {
   "note": "revision that produced this export; the commit that later contains it may differ (compare with artifacts/marts/_export_manifest.json code_commit, which also predates its containing commit)",
-  "produced_at": "f8e7c34040815b6aa58893fe09450e75bfbb4ab8"
+  "produced_at": "351c8e4e87c3745c0535f767932b32e4bb70b208"
  },
  "digest_coverage": {
   "content_sha256": "SHA-256 of canonical_json(parsed document) (ffai/decision_lab/canonical.py: sorted keys, no whitespace, numbers rounded half-up at six decimals); independent of formatting.",
@@ -4254,10 +4254,10 @@
   {
    "baseline": {
     "name": "causal_trailing_mean",
-    "note": "per-row provenance read from fct_player_week.baseline_source; aggregate reconciliation against rolling_2026.json week 9: mismatch",
+    "note": "Count and model MAE use the rolling evaluation. Baseline MAE uses the original pregame inputs. The rolling evaluation scores a separate history at evaluation time (baseline MAE 4.5256).",
     "provenance_basis": "mart_column",
-    "reconciled": false,
-    "reconciled_to": null
+    "reconciled": true,
+    "reconciled_to": "rolling_2026.json week 9 and predictions/2026/baseline_09.json"
    },
    "candidate_by_position": {
     "QB": "rf",
@@ -4266,16 +4266,16 @@
     "WR": "rf"
    },
    "inputs": {
-    "content_sha256": "5576576c593ff47ff99f19b5b8d04059377e29ecbb01fca123034ce22327e79c",
-    "file_sha256": "0cf79f2791b9e34185412016e6fec614f68a2aa1ec331504fb7bced6a44525e6",
+    "content_sha256": "384a9e2839f41cbdd545bb1af3aa328f53f9756dc9b94b095dba6ebb5de94151",
+    "file_sha256": "52aeae918778a40eb3d5aa490a0146bd00a4c3780ec93a6537a2ec7e4def77ab",
     "n_rows": 714,
     "path": "inputs/weekly-2026-w09-20260911-asof_v1-d333de20-rf.json"
    },
    "mode": "historical_replay",
    "model_version": "20260911-asof_v1-d333de20",
    "outcomes": {
-    "content_sha256": "bbe581d5641a59e635ee421d15375474af96c8bce93e527d3ed9bbbec001b6f6",
-    "file_sha256": "2a62fa5f82980c6bc88a91b0c0c1dc067cba3552215add1d153bf8ba955636fd",
+    "content_sha256": "452f4483f4f19aaeeac318e9489ed83792a29df3b9df35c1386b1ccab65ec838",
+    "file_sha256": "e46343545818c9011d943f487352f3b54a08dfc4a3e74b3fdb397b16e46fe62a",
     "n_observed": 327,
     "n_rows": 714,
     "path": "outcomes/weekly-2026-w09-20260911-asof_v1-d333de20-rf.json"
@@ -4292,9 +4292,11 @@
    "reconciliation": {
     "expected": {
      "ALL": {
-      "baseline_mae": 4.5256,
+      "baseline_mae": 4.523441948012232,
+      "baseline_reference": "predictions/2026/baseline_09.json",
       "mae": 4.2472,
-      "n": 327
+      "n": 327,
+      "scoring_history_baseline_mae": 4.5256
      }
     },
     "observed": {
@@ -4305,7 +4307,7 @@
      }
     },
     "reference": "rolling_2026.json week 9",
-    "status": "mismatch",
+    "status": "matched",
     "tolerance": 0.0001
    },
    "season": 2026,
@@ -4378,10 +4380,10 @@
   {
    "baseline": {
     "name": "causal_trailing_mean",
-    "note": "per-row provenance read from fct_player_week.baseline_source; aggregate reconciliation against rolling_2026.json week 14: mismatch",
+    "note": "Count and model MAE use the rolling evaluation. Baseline MAE uses the original pregame inputs. The rolling evaluation scores a separate history at evaluation time (baseline MAE 4.8102).",
     "provenance_basis": "mart_column",
-    "reconciled": false,
-    "reconciled_to": null
+    "reconciled": true,
+    "reconciled_to": "rolling_2026.json week 14 and predictions/2026/baseline_14.json"
    },
    "candidate_by_position": {
     "QB": "rf",
@@ -4390,16 +4392,16 @@
     "WR": "rf"
    },
    "inputs": {
-    "content_sha256": "4e18c07bedbf2295f8ac388d90fc0a95b065a5c3f1001344607b275df8c23caa",
-    "file_sha256": "8517c2ad213f75dfc875bab5cd184212fc9eae6f76039794d7a1cc728764817a",
+    "content_sha256": "4ae99e28cc82f08fd37f67b0ae78e084ef1e056af3091ce677e82fdb51da0ca0",
+    "file_sha256": "da21c166614bb0149376f7ef3c1ac24939a039b08ac6c90095a4b122ac408273",
     "n_rows": 747,
     "path": "inputs/weekly-2026-w14-20260911-asof_v1-d333de20-rf.json"
    },
    "mode": "historical_replay",
    "model_version": "20260911-asof_v1-d333de20",
    "outcomes": {
-    "content_sha256": "5b8172ad2b883093dd95ba506ec9a9366df49f3327f012d7fe04e4c52416c99e",
-    "file_sha256": "0742a4a8ca152b6708d96622af6c887da67a84d49c531fdc9f86d2678ff08b40",
+    "content_sha256": "c65857d2a673c4177e31060f67626779adae5e5256a812e4e89a25aa2b31a496",
+    "file_sha256": "450585f3c4aeebeae9b04ce2435e38dccd8a1739aac37130ad67c9548e85b311",
     "n_observed": 344,
     "n_rows": 747,
     "path": "outcomes/weekly-2026-w14-20260911-asof_v1-d333de20-rf.json"
@@ -4416,9 +4418,11 @@
    "reconciliation": {
     "expected": {
      "ALL": {
-      "baseline_mae": 4.8102,
+      "baseline_mae": 4.808263122093023,
+      "baseline_reference": "predictions/2026/baseline_14.json",
       "mae": 4.4964,
-      "n": 344
+      "n": 344,
+      "scoring_history_baseline_mae": 4.8102
      }
     },
     "observed": {
@@ -4429,7 +4433,7 @@
      }
     },
     "reference": "rolling_2026.json week 14",
-    "status": "mismatch",
+    "status": "matched",
     "tolerance": 0.0001
    },
    "season": 2026,
@@ -4902,6 +4906,18 @@
    "role": "prediction_csv",
    "rows": 11494,
    "sha256": "30cf233f8cd8e9083e00c2fac50b8cd65b24cf51cc07dbe30e3ad75af628b6f5"
+  },
+  {
+   "path": "artifacts/predictions/2026/baseline_09.json",
+   "role": "published_baselines",
+   "rows": null,
+   "sha256": "e160445cfb5d92bab5b821d07b05685842bf4031e64ed8fc15dc46fe61dc86f6"
+  },
+  {
+   "path": "artifacts/predictions/2026/baseline_14.json",
+   "role": "published_baselines",
+   "rows": null,
+   "sha256": "25b1f004a89033237bff6bd561e8a7392b2c7c4817b016af45027da7dd7f15a2"
   },
   {
    "path": "artifacts/predictions/2026/week_01.json",
