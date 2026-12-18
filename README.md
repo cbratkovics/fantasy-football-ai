@@ -62,7 +62,7 @@ own whether to **publish**, **hold**, or **promote** a challenger.
   <tr>
     <td valign="top">One as-of feature module (65 lagged features) · RandomForest champion, XGBoost challenger, per position · residual-quantile floor / ceiling · GMM preseason draft tiers</td>
     <td valign="top">Frozen 2024 test season · full 2025 season scored out of sample · causal trailing-mean baseline · rolling-origin folds · every figure is a JSON artifact with input hash, commit, and metric definitions</td>
-    <td valign="top">Weekly job: data contracts → drift (PSI) → score → shadow-evaluate → publish / hold / promote · stateless FastAPI reading committed artifacts · no database, cache, secrets, or LLM</td>
+    <td valign="top">Weekly job: data contracts → drift (PSI) → score → shadow-evaluate → publish / hold / promote · stateless FastAPI reading committed artifacts · in-process DuckDB for Parquet queries, no warehouse credentials</td>
     <td valign="top">dbt Core + dbt-duckdb medallion (bronze → silver → gold) on MotherDuck's free tier · contracts as dbt tests · enforced gold contracts · a reconciliation test that fails the build if a mart disagrees with a published artifact · marts exported to parquet for the API</td>
   </tr>
 </table>
@@ -132,7 +132,7 @@ Commands: `make lab-build`, `make lab-check`, `make lab-test`, `make lab-e2e`, `
 | 🧾 **Scoring reconciled to the cent** | Standard, half-PPR, and PPR are computed from explicit rules and checked row-for-row against nflverse's own `fantasy_points` / `fantasy_points_ppr`: exact match on all 34,293 rows 2019–2024, and again on 2025. Half-PPR is a rule, not a multiplier. |
 | ⏳ **Temporal validation only** | Train 2019–2022, validate 2023, test 2024; then rolling-origin folds inside each evaluated season (refit on everything strictly before a week, score that week). Never a random split. |
 | 🧭 **A baseline that can't see the future** | The causal trailing mean adds a week's outcomes only after that week is scored. Beating a position mean is easy; beating this is meaningful. |
-| 📦 **Artifacts, not claims** | Each evaluation is one JSON with the input SHA-256, code commit, split, metric definitions, cohorts, and folds. The API serves it verbatim; the UI cannot display a figure that isn't in it. The model card is generated from the same files. |
+| 📦 **Artifacts, not claims** | Each evaluation is one JSON with the input SHA-256, code commit, split, metric definitions, cohorts, and folds. The API serves each evaluation verbatim. The floor-filter panel uses a separate [versioned export](docs/adr/0035-policy-panel-migration.md). The model card is generated from the same files. |
 
 ---
 
@@ -152,11 +152,11 @@ nflverse pull ─▶ data contracts ─▶ drift (PSI) ─▶ as-of features ─
 ```
 
 1. **Pull** the latest weekly stats from nflverse; rows of the week being scored are dropped (they are incomplete by definition).
-2. **Data contracts** — dbt tests on the silver layer, run against MotherDuck: grain uniqueness (player × season × week), freshness through the expected week, null and range checks, row count vs prior week, scoring reconciliation. Failure → `HOLD`, naming the missing week.
-3. **Drift** — PSI per monitored feature over the last four played weeks against the training reference: the training-time week-of-season bucket while the window sits inside one season, the training seasons' rows at the window's own week positions when it crosses a season boundary (ADR-0031). Broad shift → `HOLD`; single-feature shift → warn (ADR-0010). Every run writes `artifacts/drift/<run_id>.json` with the per-feature PSI and the reference it used.
+2. **Data contracts** — dbt tests on the silver layer, run against MotherDuck: grain uniqueness (player × season × week), freshness through the expected week, null and range checks, row count vs prior week, scoring reconciliation. For verified stat corrections the job retries the full contract suite once against staged data. Unresolved failures trigger a `HOLD` with the failed check.
+3. **Drift** — PSI per monitored feature over the last four played weeks against the training reference: the training-time week-of-season bucket while the window sits inside one season, the training seasons' rows at the window's own week positions when it crosses a season boundary (ADR-0031). Broad or repeated severe shifts trigger a `HOLD`. An isolated spike triggers a warning (ADR-0010). Each published run writes `artifacts/drift/<run_id>.json` with the per-feature PSI and the reference it used.
 4. **Score** the upcoming week with the champion.
 5. **Score last week's actuals** against last week's predictions; append to the season's rolling evaluation.
-6. **Shadow-score** the XGBoost challenger. **Promote** only if it beats the champion for four consecutive weeks *and* on the frozen test season.
+6. **Shadow-score** the XGBoost challenger. **Promote** only if it beats the champion in each of the last four scored weeks *and* on the frozen test season.
 7. **Publish** — write `artifacts/manifest.json` and `artifacts/predictions/<season>/week_NN.json`, regenerate the model card, run the full dbt build on MotherDuck (gold contracts + the artifact reconciliation), export the gold marts to `artifacts/marts/*.parquet`, commit, and mirror to the Hugging Face Space. A `HOLD` opens a GitHub Issue with the diagnosis; a warehouse failure after scoring fails the run before anything is committed.
 
 The policy is pure Python, unit-tested on synthetic run logs for the publish / hold-contract / hold-drift / promote cases. No LLM is involved anywhere.
@@ -175,6 +175,8 @@ flowchart TB
   S --> A
   A --> API["FastAPI · Hugging Face Space"]
   API --> UI["Next.js · Vercel"]
+  A --> B["Decision Lab bundle and v2 floor summaries"]
+  B --> UI
   W["weekly.yml · Tuesdays"] -. runs .-> C
   W -. commits .-> A
 ```
@@ -184,9 +186,9 @@ ffai/            data/ (loader, contracts wrapper) · features/asof.py · scorin
                  eval/ (evaluator, drift, model card) · pipeline/ (weekly job) · serve/ (FastAPI + marts)
 dbt/             ffai_dbt — bronze / silver / gold models, tests, macros, exposures (dbt Core + dbt-duckdb)
 artifacts/       committed, versioned: manifest.json · models/<version>/ · tiers/<version>/ · eval/<eval_id>.json · predictions/<season>/ · marts/*.parquet
-frontend-next/   Next.js 14 — reads only the API
-tests/           88 tests: leakage, grain, scoring, contracts wrapper, evaluator, drift, registry, tiers, API contract (incl. marts), weekly policy, interfaces + schemas, config mirrors, dbt incremental equivalence
-docs/            MODEL_CARD (generated) · ARCHITECTURE · DECISIONS · DATA_SOURCES · REBUILD_REPORT · technical brief
+frontend-next/   Next.js 14 with API reads, an offline Decision Lab bundle, publication status and a static v2 policy panel
+tests/           leakage, grain, scoring, contracts wrapper, evaluator, drift, registry, tiers, API contract (incl. marts), weekly policy, interfaces + schemas, config mirrors, dbt incremental equivalence
+docs/            MODEL_CARD (generated) · ARCHITECTURE · DECISIONS · DATA_SOURCES · REBUILD_REPORT · DECISION_LAB
 ```
 
 Serving image: `python:3.11-slim`, 9 runtime packages, artifacts loaded from the repo at startup.
@@ -219,7 +221,9 @@ flowchart TB
   end
   src --> bronze --> silver --> gold
   gold -- "export_gold → artifacts/marts/*.parquet" --> API["FastAPI /marts/* (in-process duckdb, no token)"]
-  API --> UI["Decision Lab site"]
+  API --> UI["Next.js site"]
+  gold --> P["Export Decision Lab snapshots and v2 policy summaries"]
+  P --> UI
   E["artifacts/eval/*.json"] -. "reconciliation test · MAE and within-k to 1e-4" .-> gold
 ```
 
@@ -230,7 +234,7 @@ flowchart TB
 | **Gold** | Every model has `contract: enforced` with DuckDB-enforced not-null / primary-key / check constraints and a description per column. `fct_weekly_eval` recomputes MAE and within-±k in SQL from `fct_player_week`; `fct_decision_policy` sweeps a floor policy over a threshold grid. |
 | **Reconciliation** | `tests/gold/assert_marts_reconcile_to_eval_artifacts.sql`: for every committed evaluation artifact and cohort, the n-weighted aggregate of the marts must match the published n exactly and MAE / within-3 / within-5 to 1e-4, or the build fails. The marts never replace the artifacts; they must agree with them. |
 | **Depth** | `slv_player_stats` is incremental (delete+insert, 4-period restatement lookback, equivalence proven by `tests/test_dbt_incremental.py`); `snp_player` is an SCD2 snapshot of the player dimension with `dim_player_current` / `dim_player_asof` views; `fct_decision_policy` powers the [v2 historical floor filter](https://fantasy-football-ai.vercel.app/performance#decision-policy) while the [v1 API contract remains available](docs/adr/0035-policy-panel-migration.md); pull requests run slim CI (`state:modified+` with `--defer` to the cached `main` dev build). |
-| **Counts** | 26 models · 1 snapshot · 97 data tests · 3 unit tests (scoring rules, prediction dedup, weekly-eval metrics) · 8 singular tests · 2 exposures (`api`, `decision_lab_site`). |
+| **Coverage** | [dbt exposures](dbt/models/gold/_exposures.yml) track the API, dashboard and offline Decision Lab. The [CI logs](https://github.com/cbratkovics/fantasy-football-ai/actions/workflows/ci.yml) report model and test counts for each build. |
 
 `make dbt-dev` builds and tests locally; `make dbt-prod` needs `MOTHERDUCK_TOKEN`; `make dbt-export`
 writes the parquet marts the API reads. CI builds the `dev` target from the committed fixture,
@@ -260,10 +264,11 @@ Interactive docs at [`/docs`](https://cbratkovics-fantasy-football-ai.hf.space/d
 
 ```bash
 make install                    # uv venv, training deps, editable install (Python 3.11)
-make test                       # 461 tests (360 for the Decision Lab), offline: committed 40-player fixture + committed artifacts
+make test                       # Python tests using the committed fixture and artifacts
 FFAI_TEST_DATA=full make test   # the same tests on the full 2019–2024 pull
 
 make api                        # FastAPI on :7860, loading committed artifacts
+npm ci --prefix frontend-next   # install the frontend dependencies before first use
 make frontend                   # Next.js on :3000 (NEXT_PUBLIC_API_URL=http://localhost:7860)
 make lab-build                  # export artifacts/decision_lab from committed evidence + mirror into frontend-next/public
 make lab-check                  # rebuild into a temp dir and compare with the committed bundle (never rewrites it)

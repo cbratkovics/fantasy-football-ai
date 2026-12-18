@@ -34,6 +34,7 @@ import pandas as pd
 
 from ffai.config import ARTIFACTS_DIR, MIN_SEASON, POSITIONS, REPO_ROOT, regular_season_weeks
 from ffai.data import contracts, nflverse
+from ffai.decision_lab import published
 from ffai.eval import drift, evaluator, model_card
 from ffai.features import asof
 from ffai.models import registry
@@ -412,6 +413,8 @@ def run_weekly(
             artifacts=artifacts,
         )
         if not dry_run:
+            for completed in pending:
+                published.preserve(artifacts, season, completed)
             for payload in pending.values():
                 score.write_predictions(payload, artifacts)
             rolling_path(season, artifacts).parent.mkdir(parents=True, exist_ok=True)

@@ -7,6 +7,7 @@ loading, no stats cache):
   the causal baseline and, separately, the observed outcomes;
 * ``predictions/<season>/week_*.json`` — the published weekly files (candidate per position,
   data cutoff, generation time, display names);
+* ``predictions/<season>/baseline_*.json`` — baselines archived from unscored publications;
 * ``eval/*.json`` and ``eval/rolling_<season>.json`` — the reference aggregates the baseline
   provenance is reconciled against;
 * ``manifest.json``, ``models/<version>/metadata.json`` (feature version),
@@ -36,7 +37,15 @@ from typing import Any
 import duckdb
 
 from ffai.config import REPO_ROOT, regular_season_weeks
-from ffai.decision_lab import POLICY_VERSION, SCHEMA_VERSIONS, SPEC_PATH, bundle, cases, contracts
+from ffai.decision_lab import (
+    POLICY_VERSION,
+    SCHEMA_VERSIONS,
+    SPEC_PATH,
+    bundle,
+    cases,
+    contracts,
+    published,
+)
 from ffai.decision_lab.canonical import content_id, file_sha256, q
 
 EXPORTER_VERSION = "1.0.0"
@@ -348,7 +357,12 @@ def reconcile_eval(rows: list[dict[str, Any]], artifact: dict[str, Any]) -> dict
 
 
 def reconcile_rolling(
-    rows: list[dict[str, Any]], rolling: dict[str, Any] | None, season: int, week: int
+    rows: list[dict[str, Any]],
+    rolling: dict[str, Any] | None,
+    season: int,
+    week: int,
+    *,
+    published_mae: float | None = None,
 ) -> dict[str, Any]:
     entry = None
     for w in (rolling or {}).get("weeks", []):
@@ -367,6 +381,10 @@ def reconcile_rolling(
     expected = {
         "ALL": {"n": champ["n"], "mae": champ["mae"], "baseline_mae": champ["baseline_mae"]}
     }
+    if published_mae is not None:
+        expected["ALL"]["baseline_reference"] = published.reference_path(season, week)
+        expected["ALL"]["scoring_history_baseline_mae"] = champ["baseline_mae"]
+        expected["ALL"]["baseline_mae"] = published_mae
     observed = _aggregate(rows)
     ok = _compare(expected, observed)
     return {
@@ -695,8 +713,29 @@ class Builder:
             )
         observed = sum(1 for r in rows if r.get("actual") is not None)
         rolling = ev.rolling(season) if observed else None
-        reconciliation = reconcile_rolling(rows, rolling, season, week)
+        pin_path = published.reference_path(season, week)
+        pin_files = []
+        published_mae = None
+        if (ev.artifacts / pin_path).exists():
+            pin = ev._json(pin_path, role="published_baselines")
+            if pin["snapshot_id"] != _snapshot_id("weekly", season, week, model_version, cand):
+                raise ExportError("published baseline snapshot identity differs")
+            score_log = published.scoring_run(rolling, runs, season, week)
+            pin_files = [
+                ev.source_ref("artifacts/" + pin_path),
+                ev._record(score_log["_rel"], role="run_log"),
+            ]
+            published_mae = published.reference_mae(pin, pred, rows)
+        reconciliation = reconcile_rolling(rows, rolling, season, week, published_mae=published_mae)
         meta = baseline_meta(reconciliation, mart_column=self.mart_column)
+        if published_mae is not None:
+            meta["note"] = (
+                "Count and model MAE use the rolling evaluation. Baseline MAE uses the original "
+                "pregame inputs. The rolling evaluation scores a separate history "
+                f"at evaluation time (baseline MAE {reconciliation['expected']['ALL']['scoring_history_baseline_mae']})."
+            )
+            if meta["reconciled"]:
+                meta["reconciled_to"] = f"{reconciliation['reference']} and {pin_path}"
         run = _matching_run(runs, season, week, pred.get("generated_at_utc"))
         lookup = {str(p["player_id"]): (p.get("name"), p.get("team")) for p in pred["predictions"]}
         used_dim = [False]
@@ -712,6 +751,7 @@ class Builder:
             ev.source_ref("artifacts/marts/fct_player_week.parquet"),
             ev.source_ref("artifacts/marts/_export_manifest.json"),
             ev.source_ref(pred["_path"]),
+            *pin_files,
         ]
         if run is not None:
             ev._record(run["_rel"], role="run_log")

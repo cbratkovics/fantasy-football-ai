@@ -75,7 +75,7 @@ export function EvidencePanel({ manifest, entry, snapshot, receipt, specCheck, b
             {entry.reconciliation && (
               <p className="mt-2">
                 <span className="text-sm text-[#52605d]">{COPY.reconciliation}</span> {entry.reconciliation.status}
-                {entry.reconciliation.reference ? ` · reference ${entry.reconciliation.reference}` : ''}
+                {entry.reconciliation.reference ? ` · reference ${snapshot.baseline.reconciled_to ?? entry.reconciliation.reference}` : ''}
                 {entry.reconciliation.tolerance !== null ? ` · tolerance ${entry.reconciliation.tolerance}` : ''}
               </p>
             )}
