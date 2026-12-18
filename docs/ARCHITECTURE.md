@@ -1,9 +1,9 @@
 # Architecture
 
-One Python package (`ffai/`), one dbt project (`dbt/`), one set of committed artifacts
-(`artifacts/`), one FastAPI server that reads those artifacts, one weekly GitHub Actions job that
-refreshes them, and a Next.js frontend that only talks to the API. The only hosted service is
-MotherDuck's free tier, which holds the analytics warehouse; serving never touches it.
+The weekly GitHub Actions job runs the Python pipeline (`ffai/`) and dbt project (`dbt/`)
+against a MotherDuck warehouse and commits the resulting artifacts. FastAPI serves those files
+on Hugging Face Spaces. The Next.js site on Vercel reads the API and ships its own Decision Lab
+bundle, publication status and v2 floor-filter summaries. Neither service queries MotherDuck.
 
 ```mermaid
 flowchart LR
@@ -31,6 +31,8 @@ flowchart LR
   I --> repo
   repo --> S[FastAPI · ffai.serve · Docker :7860]
   S --> W[Next.js · frontend-next · Vercel]
+  repo --> U[Decision Lab bundle and v2 policy summaries]
+  U --> W
 ```
 
 ## Modules
@@ -41,18 +43,18 @@ flowchart LR
 | `ffai/interfaces.py` | the seams a second domain implements: `SourceLoader`, `TargetSpec`, `FeatureModule` | satisfied by `nflverse.LOADER`, `scoring.TARGET_SPEC`, `features.asof` (`tests/test_interfaces.py`) |
 | `artifacts/schemas/` | JSON Schemas for the evaluation artifact, manifest, model metadata, scored-period file, drift report | every committed artifact validates in the test suite |
 | `ffai/data/nflverse.py` | the only data source; dated parquet cache | every loader returns one row per `(player_id, season, week)` |
-| `ffai/data/contracts.py` | runs `dbt build --select +tag:silver` and maps `run_results.json` into the contract report | the checks are dbt tests (ADR-0015); the weekly job HOLDs on any failure |
+| `ffai/data/contracts.py` | runs `dbt build --select +tag:silver` and maps `run_results.json` into the contract report | the checks are dbt tests (ADR-0015); unresolved failures trigger a HOLD after any eligible [stat correction retry](../ffai/pipeline/restatements.py) |
 | `ffai/scoring.py` | standard / half / PPR by explicit rules | reconciles exactly with nflverse (`tests/test_scoring_reconciliation.py`) |
 | `ffai/features/asof.py` | **the** feature builder (training, evaluation, serving) | every feature of `(player, season, week)` uses rows strictly earlier; enforced by `tests/test_asof_no_leakage.py` on real data |
 | `ffai/models/train.py` | RF champion + XGB challenger per position, season split, intervals, drift reference | pipelines carry `feature_names_in_`; metadata records input sha256 + commit |
 | `ffai/models/tiers.py` | preseason GMM tiers (scaler → PCA → GMM, BIC) | inputs are prior-season aggregates only |
 | `ffai/models/registry.py` | manifest I/O, champion/challenger slots, `should_promote` | deterministic promotion rule, unit-tested |
-| `ffai/eval/evaluator.py` | forward holdout, causal trailing-mean baseline, rolling-origin folds, artifact v2.0 | MAE and within-±3 are computed on the same rows; artifact carries sha256 + commit + metric definitions |
-| `ffai/eval/drift.py` | PSI per feature vs training deciles | HOLD when a top-10-importance feature exceeds 0.25 |
+| `ffai/eval/evaluator.py` | forward holdout, causal trailing-mean baseline, rolling-origin folds, artifact v2.1 | MAE and within-±3 are computed on the same rows; artifact carries sha256 + commit + metric definitions |
+| `ffai/eval/drift.py` | PSI per feature vs training deciles | Per position, HOLD if the median PSI of at least three monitored values exceeds 0.25 or at least two exceed 0.50. An isolated spike above 0.25 triggers a warning. |
 | `ffai/eval/model_card.py` | renders `docs/MODEL_CARD.md` from artifacts | every number shows its JSON key |
 | `ffai/pipeline/score.py` | score an upcoming week; attach actuals later | targets are stubs with NaN stats; features come from prior rows only |
 | `ffai/pipeline/weekly.py` | the autonomous job (ingest → contracts → drift → score → evaluate → policy → commit) | policy is pure Python (`tests/test_weekly_policy.py`) |
-| `ffai/serve/app.py` | FastAPI reading `artifacts/manifest.json` at startup | fails fast without a manifest; GET only; every response names model + feature version |
+| `ffai/serve/app.py` | FastAPI reading `artifacts/manifest.json` at startup | Startup requires a manifest. The `/health` response identifies the model and feature versions. |
 | `ffai/serve/marts.py` | in-process DuckDB over `artifacts/marts/*.parquet` for `/marts/*` | no token, no network; 404 when no marts were exported |
 | `dbt/` (`ffai_dbt`) | bronze → silver → gold over the repo's own files; contracts, unit tests, exposures, docs | gold must reconcile to `artifacts/eval/*.json` or the build fails (ADR-0016) |
 
@@ -64,13 +66,14 @@ flowchart LR
 | `artifacts/models/<model_version>/{POS}_{rf,xgb}.pkl`, `metadata.json`, `test_predictions.csv` | `scripts/train.py` | evaluator, API, weekly job |
 | `artifacts/tiers/<tier_version>/{model.pkl,tiers.json,metadata.json}` | `scripts/tiers.py` | API |
 | `artifacts/eval/<eval_id>.json` | `scripts/evaluate.py` | API `/performance`, model card |
-| `artifacts/eval/rolling_<season>.json` | weekly job | model card, promotion rule |
+| `artifacts/eval/rolling_<season>.json` | weekly job | rolling evaluation and promotion rule |
 | `artifacts/predictions/<season>/week_<ww>.json` | `scripts/score_week.py`, weekly job | API `/predictions`, `/players` |
 | `artifacts/marts/*.parquet`, `_export_manifest.json` | `dbt run-operation export_gold` (weekly job, prod target) | API `/marts/*`, site Decisions panel and player history |
 | `docs/MODEL_CARD.md` | `ffai/eval/model_card.py` | humans |
 
-Model versions are `YYYYMMDD-<feature_version>-<input sha256[:8]>`; artifacts are never edited in
-place, a new version is written next to the old one and the manifest pointer moves.
+Model versions use `YYYYMMDD-<feature_version>-<input sha256[:8]>`. The manifest points to the
+selected version. Weekly prediction files can gain actuals after a game, and verified stat
+corrections can update earlier outcomes and their rolling evaluations.
 
 ## Analytics warehouse (dbt)
 
@@ -101,7 +104,7 @@ flowchart LR
   `fct_player_decisions`, `fct_decision_policy` (versioned: v1 served under the plain relation
   name, v2 additive, API pins `DECISIONS_MART_VERSION`; ADR-0025), `fct_tier_outcomes`; every
   model contracted (ADR-0016, ADR-0017). Unit tests pin the scoring macro, the prediction dedup
-  rule, and the weekly-eval metrics. Exposures: `api`, `decision_lab_site`.
+  rule, and the weekly-eval metrics. [Exposures](../dbt/models/gold/_exposures.yml) cover `api`, `decision_lab_site` and `decision_lab`.
 * The weekly job runs the silver contracts inside the Python job (HOLD on failure), then after
   scoring `dbt build --target prod` and `export_gold`; CI builds `dev` from the committed fixture
   (full on `main`, `state:modified+ --defer` against the cached `main` build elsewhere; ADR-0026),
@@ -126,6 +129,5 @@ and display the export time of the selected source.
 ## What is intentionally absent
 
 Redis, Celery, auth, payments, LLM/RAG, WebSockets, weather/injury/opponent features, scraping,
-any paid API, and any database on the serving path (the warehouse is upstream of serving, not
-part of it). The former `analytics/sql/risk_strategy.sql` sketch became the gold decision marts
-(ADR-0017).
+any paid API, and any connection to a remote database on the serving path. The former
+`analytics/sql/risk_strategy.sql` sketch became the gold decision marts (ADR-0017).
