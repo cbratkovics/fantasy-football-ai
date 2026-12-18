@@ -104,11 +104,9 @@ digest or a decision id, because outcomes live in their own file with their own 
 
 The baseline is the evaluator's causal trailing mean (`ffai.eval.evaluator.add_causal_baseline`,
 reproduced in SQL by `fct_player_week`): the player's earlier realised points, falling back to
-the position's, falling back to the row's own prediction. The committed parquet exported before
-this change carries the value but not which branch produced it, so the exporter derives it:
+the position's, falling back to the row's own prediction. The exporter checks the source of each baseline separately from its average error.
 
-1. If the mart has `baseline_source` (added to `fct_player_week` in this change; it appears in
-   the parquet after the next production export) the column is used as is.
+1. The current mart supplies `baseline_source` for each player.
 2. Otherwise the exporter reconciles the champion-candidate aggregates of the whole evaluation
    window (n, MAE, baseline MAE, overall and per position) to the evaluation artifact (frozen
    test, out-of-sample season) or to `artifacts/eval/rolling_<season>.json` (completed weekly
@@ -119,7 +117,25 @@ this change carries the value but not which branch produced it, so the exporter 
 4. A mismatch (for example a fixture-built mart) yields `unknown` for every row, and the policy
    answers REVIEW for those cases unless model-only exploration is explicitly enabled.
 
-Nothing fabricates a baseline from the fixture, from current totals, or from future rows.
+### Weekly baseline comparisons
+
+The rolling evaluation rebuilds history from the stats available at scoring time. A later
+stat revision can change that baseline. Decision Lab compares each replay with what a user saw
+before the game. When attaching outcomes, the weekly job saves the verified, unscored baseline
+values in `artifacts/predictions/<season>/baseline_<week>.json` once. A restatement can update
+the verified outcomes while the original projections and baselines remain fixed.
+
+For archived weeks, the exporter checks every player, projection, baseline and attached outcome.
+It compares count and model MAE to the rolling evaluation and baseline MAE to the archived
+inputs scored against attached outcomes. The original rolling baseline MAE stays visible as
+`scoring_history_baseline_mae` and the scoring log must corroborate the rolling metrics.
+A changed player baseline, forecast or outcome fails the export. Weeks without archived inputs
+retain the original comparison of all three metrics to rolling. The MAE tolerance remains 0.0001.
+
+The initial archives come from the unscored 2026 publications for
+[week 9](https://github.com/cbratkovics/fantasy-football-ai/tree/a2d367808586edae4cdea3e908cd3f764c993878/artifacts/decision_lab/inputs)
+and [week 14](https://github.com/cbratkovics/fantasy-football-ai/tree/f8e7c34040815b6aa58893fe09450e75bfbb4ab8/artifacts/decision_lab/inputs).
+Each archive records the original input file SHA-256.
 
 ## Policy semantics (`policy_spec.json`, version 1.0.0)
 
